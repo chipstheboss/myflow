@@ -1,0 +1,32 @@
+{$SITE_ADDRESS::80} {
+	root * /srv/public
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	@build path /build/*
+	header @build Cache-Control "public, max-age=31536000, immutable"
+
+	# The index file exists only in the app container, so every other address goes there.
+	@static {
+		file
+		not path / *.php
+	}
+	handle @static {
+		file_server
+	}
+	handle {
+		reverse_proxy app:9000 {
+			transport fastcgi {
+				root /srv/public
+				split .php
+				env SCRIPT_FILENAME /srv/public/index.php
+				env SCRIPT_NAME /index.php
+			}
+		}
+	}
+}

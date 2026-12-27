@@ -1,0 +1,71 @@
+# Local version. Values come from .env, which is never in Git.
+x-app: &app
+  image: myflow-app
+  env_file: .env
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  web:
+    build: { context: ., target: web }
+    image: myflow-web
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]
+    depends_on:
+      app: { condition: service_healthy }
+
+  app:
+    <<: *app
+    build: { context: ., target: app }
+    command: sh -c "php artisan migrate --force && exec php-fpm"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 9000"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: php artisan queue:work --tries=5 --backoff=5,30,120,600 --max-time=3600
+    depends_on:
+      app: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+    depends_on:
+      app: { condition: service_healthy }
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?Copy .env.example to .env first}
+      POSTGRES_USER: ${DB_USERNAME:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Choose DB_PASSWORD in .env}
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes: ["redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db:
+  redis:

@@ -1,0 +1,6 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": { "test": "node setup.mjs" },
+    "devDependencies": { "playwright-core": "^1.50.0" }
+}

@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+docs
+node_modules
+vendor
+old-node-files
+public/build
+tests/browser
+storage/logs/*.log
+bootstrap/cache/*.php
+*.md

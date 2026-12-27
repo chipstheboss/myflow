@@ -26,6 +26,18 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 - No secrets in Git. Never write customer details or keys to the logs.
 - Ellectroma is a separate repository, and its `main` deploys to the live store. Change it only on a branch.
 
+## Conventions
+
+- `App\Support\Tenant` gives the current seller. Without one, seller-owned models find nothing. Jobs and store requests use `Tenant::run`.
+- Only `OrderFlow` creates orders or changes their status. Only `Drivers` chooses between a real and a simulated service.
+- Change a connection's state with its own methods, which write directly to the database: an order and a check can arrive together.
+- Secrets go in `Connection::credentials` (encrypted). Empty the form field right after reading it.
+
 ## Checks
 
-No application code exists yet. Add the exact test, format and build commands here with the first Laravel commit.
+Copy-paste commands are in `README.md`. All of them must pass before a change is finished:
+
+- `php artisan test` and `vendor/bin/pint --test`, in the `test` image
+- `node setup.mjs` in `tests/browser`: the complete setup in Chrome on a phone-sized screen. Look at its screenshots after a visual change.
+
+The images contain the code, so rebuild them after every change.

@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'failed' => 'Adresse e-mail ou mot de passe incorrect.',
+    'throttle' => 'Trop d’essais. Attendez une minute, puis réessayez.',
+    'name' => 'Votre nom',
+    'email' => 'Adresse e-mail',
+    'password' => 'Mot de passe',
+    'password_help' => '8 caractères au minimum',
+    'logout' => 'Se déconnecter',
+    'register' => [
+        'title' => 'Créer un compte',
+        'heading' => 'Vos commandes, suivies jusqu’à la livraison',
+        'intro' => 'Créez votre compte, puis laissez-vous guider. Cinq étapes suffisent.',
+        'button' => 'Créer mon compte',
+        'other' => 'Vous avez déjà un compte ?',
+        'other_link' => 'Se connecter',
+    ],
+    'login' => [
+        'title' => 'Se connecter',
+        'heading' => 'Bon retour',
+        'button' => 'Se connecter',
+        'other' => 'Pas encore de compte ?',
+        'other_link' => 'Créer un compte',
+    ],
+];

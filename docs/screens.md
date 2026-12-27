@@ -1,6 +1,6 @@
 # Screens
 
-This describes what will be built. French text is a first version, and will live in `lang/fr`.
+Built so far: sign-up, sign-in, the guided setup and a first version of **Accueil**. The other screens are planned. For built screens, the text in `lang/fr` is the reference.
 
 ## Rules for every screen
 
@@ -33,6 +33,18 @@ This describes what will be built. French text is a first version, and will live
 - **Shows:** name, email, password. Links to sign in and to reset the password.
 - **Main button:** "Créer mon compte"
 - **Error:** "Adresse e-mail ou mot de passe incorrect." It never says which one is wrong.
+
+## Configuration guidée
+
+Opens after sign-up. Each step is saved, and the seller can leave with "Continuer plus tard" and return to the same step.
+
+1. **Votre boutique:** name, city, phone.
+2. **Connecter Ellectroma:** address and secret key to copy, then "Vérifier la connexion" waits for a test order. The key is shown once.
+3. **Connecter Ozon Express:** key and optional customer number, then "Vérifier".
+4. **Votre première automatisation:** three cards, with "Confirmer puis expédier" already chosen.
+5. **Faire un essai:** a fake order, then "Activer l'automatisation".
+
+Steps 2 and 3 can be skipped with "Je le ferai plus tard". "Confirmer puis expédier" cannot be turned on before Ozon Express is connected.
 
 ## 2. Accueil
 

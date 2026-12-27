@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/onest';
+
+@theme {
+    --font-sans: 'Onest Variable', system-ui, sans-serif;
+    --color-ink: #1b2140;
+    --color-soft: #5a6180;
+    --color-line: #d9dcea;
+    --color-page: #f3f4fa;
+    --color-card: #ffffff;
+    --color-brand: #3434b8;
+    --color-brand-dark: #26268f;
+    --color-brand-pale: #e7e8fb;
+    --color-sun: #f4b52e;
+    --color-ok: #14693f;
+    --color-ok-pale: #e0f3e8;
+    --color-bad: #a32a1b;
+    --color-bad-pale: #fce9e5;
+}
+
+@layer base {
+    body {
+        @apply bg-page text-ink font-sans antialiased;
+    }
+    h1 {
+        @apply text-2xl leading-tight font-bold tracking-tight text-balance;
+    }
+    h2 {
+        @apply text-lg font-semibold;
+    }
+    :focus-visible {
+        @apply outline-brand outline-2 outline-offset-2;
+    }
+}
+
+@utility btn {
+    @apply inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl px-5 py-3 text-center font-semibold disabled:cursor-wait disabled:opacity-60;
+}
+
+@utility btn-main {
+    @apply btn bg-brand hover:bg-brand-dark text-white;
+}
+
+@utility btn-second {
+    @apply btn border-brand text-brand bg-card hover:bg-brand-pale border;
+}
+
+@utility btn-link {
+    @apply text-brand inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4;
+}
+
+/* 16px text, so iPhones do not zoom in. */
+@utility input {
+    @apply border-line bg-card min-h-12 w-full rounded-xl border px-4 text-base;
+}
+
+@utility card {
+    @apply bg-card border-line rounded-2xl border p-4;
+}
+
+[x-cloak] {
+    display: none;
+}

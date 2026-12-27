@@ -1,6 +1,6 @@
 # Architecture
 
-This describes what will be built. Nothing here is implemented yet.
+This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, receiving signed orders, and automations up to the prepared parcel. WhatsApp and Ozon Express exist only as simulated versions. Deliveries, statuses sent back to the store, retries by the seller, catching up missed orders and production are not built.
 
 ## Services
 
@@ -159,6 +159,28 @@ Sending statuses back to Ellectroma is built in. The seller cannot turn it off b
 ## Production
 
 GitHub Actions tests the code, builds the image and publishes it under the commit's identifier. Deployment runs the database changes and starts that image on the VPS. A rollback starts the previous image, so database changes must also work with the version before. The database is backed up daily outside the VPS, and restoring it is tested before the demo.
+
+## How a store sends an order
+
+This format is ours. `App\Stores\EllectromaStore` checks it.
+
+`POST /boutique/{connection}/commandes`, with the address shown in the setup and two headers:
+
+- `X-MyFlow-Time`: the current time in Unix seconds. More than 5 minutes of difference is refused.
+- `X-MyFlow-Signature`: HMAC-SHA256 in hexadecimal of the time, a dot and the exact body, using the secret key.
+
+```json
+{
+  "number": "EL-261227-ABC234",
+  "customer": { "name": "Client Essai", "phone": "+212600000000" },
+  "city": "Rabat",
+  "address": "1 rue de l'Exemple",
+  "total": "199.00",
+  "items": [{ "name": "Montre", "quantity": 1, "unit_price": "199.00" }]
+}
+```
+
+Answers: `201` saved, `200` already received, `401` wrong key or time, `404` unknown address, `422` incomplete order. Except for an unknown address or too many requests, each result updates the state the seller sees.
 
 ## Changes needed in Ellectroma
 

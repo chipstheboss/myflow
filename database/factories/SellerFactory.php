@@ -1,0 +1,17 @@
+<?php
+
+namespace Database\Factories;
+
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+class SellerFactory extends Factory
+{
+    public function definition(): array
+    {
+        return [
+            'name' => 'Vendeur Essai',
+            'email' => fake()->unique()->safeEmail(),
+            'password' => 'mot-de-passe-essai',
+        ];
+    }
+}

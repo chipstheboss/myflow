@@ -6,12 +6,14 @@ This is a school DevOps project. The demo uses [Ellectroma](https://ellectroma.o
 
 ## Status
 
-Only the documents exist. There is no application to run yet.
+A seller can create an account, follow the guided setup, test an automation with a fake order and turn it on. WhatsApp and Ozon Express are **simulated**: no message is sent and no parcel is created. Ellectroma cannot send its orders yet, so the tests send signed orders in its place.
 
 - [x] Architecture and screens described
-- [ ] Laravel in Docker Compose, seller accounts, CI
+- [x] Laravel in Docker Compose, seller accounts
+- [x] Guided setup, first automations and their test
+- [ ] CI passing on GitHub (written, never run there)
 - [ ] Orders and their journey, with simulated store, WhatsApp and courier
-- [ ] Ready-made automations, simple editor, test mode, dashboard
+- [ ] Remaining automations, simple editor, full test mode, dashboard
 - [ ] Ellectroma connection
 - [ ] Production on a VPS: HTTPS, deployment, backup, rollback, monitoring
 - [ ] Real WhatsApp messages
@@ -27,10 +29,35 @@ A box is ticked only after the part has been tested. Anything still simulated wi
 
 ## Run it
 
-The commands will be added with the first Laravel version. Only Docker Desktop will be needed.
+With Docker Desktop started, in PowerShell:
+
+```powershell
+docker run --rm -v "${PWD}:/work" -w /work php:8.4-fpm-alpine php docker/make-env.php
+docker compose up --build --wait
+```
+
+The first command creates `.env` with random secrets, only if it is missing. Open <http://localhost:8080/inscription>, and stop with `docker compose down`.
+
+In the Ozon Express step, any key is accepted without contacting Ozon Express. Type `REFUS` or `PANNE` to see the two problems.
+
+## Test it
+
+```powershell
+docker build --target test -t myflow-test .
+docker run --rm myflow-test
+docker run --rm myflow-test vendor/bin/pint --test
+```
+
+The browser test needs Node.js, Chrome and the running services. It saves its screenshots in `tests/browser/results`:
+
+```powershell
+cd tests/browser
+npm ci
+node setup.mjs
+```
 
 ## Branches and CI
 
-`main` stays deployable. Each change gets its own branch and pull request. For now, [CI](.github/workflows/ci.yml) only searches the Git history for secrets. Tests and the image build will be added with the application.
+`main` stays deployable. Each change gets its own branch and pull request. [CI](.github/workflows/ci.yml) searches the Git history for secrets, runs the tests and code style, follows the setup in a real browser, and scans both images. On `main`, it then publishes them, tagged with the commit.
 
 The first commit holds an earlier Node.js version, replaced by the Laravel plan.
