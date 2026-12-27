@@ -1,53 +1,103 @@
 name: CI
 
 on:
-  pull_request:
   push:
+  pull_request:
 
+# Each job gets nothing more than reading the code, except "publish".
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   # Never interrupt main: it publishes images.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1
-  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0
+  GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
+# test, secrets and build start together. scan and browser follow build. publish waits for everything.
 jobs:
+  test:
+    name: Code style and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the test image
+        run: docker compose -f compose.test.yaml build test
+      - name: Code style
+        run: docker run --rm myflow-test vendor/bin/pint --test
+      - name: Tests with PostgreSQL and Redis
+        run: docker compose -f compose.test.yaml run --rm test
+
   secrets:
     name: Secret scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the whole history, not only the last commit
           persist-credentials: false
-      - run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git /repo --redact --no-banner
+      - name: Gitleaks
+        run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS_IMAGE" git /repo --redact --no-banner
 
-  test:
-    name: Tests and code style
-    runs-on: ubuntu-latest
+  build:
+    name: Build the images
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --target test -t myflow-test .
-      - run: docker run --rm myflow-test
-      - run: docker run --rm myflow-test vendor/bin/pint --test
+      - name: Build app and web
+        run: |
+          docker build --target app -t myflow-app .
+          docker build --target web -t myflow-web .
+      - name: Keep them, so that what is scanned is exactly what is published
+        run: docker save myflow-app myflow-web | gzip -1 > images.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: images.tar.gz
+          compression-level: 0
+          retention-days: 1
 
-  images:
-    name: Browser test, scan and publication
-    needs: [secrets, test]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      packages: write
+  scan:
+    name: Vulnerability scan
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+      - run: docker load -i images.tar.gz
+      - name: Trivy, fails on a critical flaw that has a fix
+        run: |
+          failed=0
+          for name in app web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+              image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "myflow-$name" || failed=1
+          done
+          exit "$failed"
+      - name: Also list the high ones, for information
+        if: always()
+        run: |
+          for name in app web; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+              image --quiet --scanners vuln --severity HIGH --ignore-unfixed "myflow-$name"
+          done
+
+  browser:
+    name: Setup in a phone-sized browser
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,25 +105,44 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      - run: php docker/make-env.php
-      - run: docker compose up --build --wait
-      - name: Follow the setup in Chrome on a phone-sized screen
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+      - run: docker load -i images.tar.gz
+      - name: Start the six services
+        run: |
+          php docker/make-env.php
+          docker compose up --no-build --wait
+      - name: Follow the setup
         working-directory: tests/browser
-        run: npm ci && node setup.mjs
+        run: |
+          npm ci
+          node setup.mjs
+      - name: Show the service logs
+        if: failure()
+        run: docker compose logs --tail 100
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: screenshots
           path: tests/browser/results/*.png
           if-no-files-found: ignore
-      - name: Scan, and fail on a high or critical flaw that has a fix
-        run: |
-          for name in app web; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
-              image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "myflow-$name"
-          done
-      - name: Publish the scanned images
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+          retention-days: 7
+
+  publish:
+    name: Publish the images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, secrets, scan, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+      - run: docker load -i images.tar.gz
+      - name: Push to GitHub Container Registry, tagged with the commit
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

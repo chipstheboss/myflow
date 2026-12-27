@@ -1,0 +1,38 @@
+# Tests with the same PostgreSQL and Redis versions as the application.
+# Separate from compose.yaml: nothing here touches your local data, and nothing is kept.
+name: myflow-test
+
+services:
+  test:
+    build: { context: ., target: test }
+    image: myflow-test
+    environment:
+      DB_HOST: db
+      DB_USERNAME: test
+      DB_PASSWORD: test
+      REDIS_HOST: redis
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: test
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+    tmpfs: ["/var/lib/postgresql"]
+    healthcheck:
+      # Over the network: the server also answers locally while it is still preparing the database.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "test", "-d", "test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30

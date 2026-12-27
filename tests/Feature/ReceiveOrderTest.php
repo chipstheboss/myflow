@@ -50,7 +50,7 @@ class ReceiveOrderTest extends TestCase
 
     private function row(): object
     {
-        return DB::table('connections')->first();
+        return DB::table('connections')->orderBy('id')->first();
     }
 
     public function test_a_signed_order_is_saved_once_for_the_right_seller_and_starts_the_automation(): void

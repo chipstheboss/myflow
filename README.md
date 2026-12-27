@@ -43,10 +43,13 @@ In the Ozon Express step, any key is accepted without contacting Ozon Express. T
 ## Test it
 
 ```powershell
-docker build --target test -t myflow-test .
-docker run --rm myflow-test
+docker compose -f compose.test.yaml build
+docker compose -f compose.test.yaml run --rm test
 docker run --rm myflow-test vendor/bin/pint --test
+docker compose -f compose.test.yaml down
 ```
+
+The tests use their own temporary PostgreSQL and Redis, never your local data.
 
 The browser test needs Node.js, Chrome and the running services. It saves its screenshots in `tests/browser/results`:
 
@@ -58,6 +61,17 @@ node setup.mjs
 
 ## Branches and CI
 
-`main` stays deployable. Each change gets its own branch and pull request. [CI](.github/workflows/ci.yml) searches the Git history for secrets, runs the tests and code style, follows the setup in a real browser, and scans both images. On `main`, it then publishes them, tagged with the commit.
+`main` stays deployable. Each change gets its own branch and pull request. [CI](.github/workflows/ci.yml) runs on every push and pull request:
+
+```mermaid
+flowchart LR
+    test["Code style and tests<br/>PostgreSQL, Redis"] --> publish
+    secrets["Secret scan<br/>Gitleaks"] --> publish
+    build["Build the images"] --> scan["Vulnerability scan<br/>Trivy"] --> publish
+    build --> browser["Setup in a<br/>phone-sized browser"] --> publish
+    publish["Publish to GitHub<br/>Container Registry<br/>main only"]
+```
+
+A critical flaw that has a fix stops the pipeline, and high ones are listed. The published images are the exact ones that were scanned, tagged with the full commit SHA: `ghcr.io/chipstheboss/myflow-app` and `ghcr.io/chipstheboss/myflow-web`.
 
 The first commit holds an earlier Node.js version, replaced by the Laravel plan.

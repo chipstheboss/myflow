@@ -37,7 +37,9 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 
 Copy-paste commands are in `README.md`. All of them must pass before a change is finished:
 
-- `php artisan test` and `vendor/bin/pint --test`, in the `test` image
+- `compose.test.yaml` for `php artisan test` (PostgreSQL and Redis) and `vendor/bin/pint --test`
 - `node setup.mjs` in `tests/browser`: the complete setup in Chrome on a phone-sized screen. Look at its screenshots after a visual change.
 
 The images contain the code, so rebuild them after every change.
+
+In CI, pin actions by commit SHA, give a job only the permissions it needs, and fix a failure instead of disabling its check.
