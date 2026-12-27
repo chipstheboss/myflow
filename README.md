@@ -1,58 +1,36 @@
-# myflow
+# MyFlow
 
-Order automation for the cash-on-delivery store [Ellectroma](https://ellectroma.onrender.com/en), and the individual DevOps project for EMSI (CI/CD, IaC, cloud and monitoring).
+MyFlow helps online sellers in Morocco handle cash-on-delivery orders. It confirms each order with the customer on WhatsApp, runs the seller's automations, passes confirmed orders to the delivery company and shows the whole journey on one screen.
+
+This is a school DevOps project. The demo uses [Ellectroma](https://ellectroma.onrender.com), a Laravel and React store, and Ozon Express, a Moroccan delivery company. All customers in the demo are fake.
 
 ## Status
 
-- [x] Minimal API with health checks, Prometheus metrics and tests
-- [x] Docker image, not running as root
-- [x] CI: lint, types, tests with coverage, secret scan, image scan, publication
-- [ ] Order automation and connection to Ellectroma
-- [ ] SonarQube
-- [ ] Terraform, Ansible and Kubernetes (dev, staging, production)
-- [ ] Automatic deployment and rollback
-- [ ] Prometheus, Grafana, Loki and alerts
+Only the documents exist. There is no application to run yet.
+
+- [x] Architecture and screens described
+- [ ] Laravel in Docker Compose, seller accounts, CI
+- [ ] Orders and their journey, with simulated store, WhatsApp and courier
+- [ ] Ready-made automations, simple editor, test mode, dashboard
+- [ ] Ellectroma connection
+- [ ] Production on a VPS: HTTPS, deployment, backup, rollback, monitoring
+- [ ] Real WhatsApp messages
+- [ ] Real Ozon Express parcels
+
+A box is ticked only after the part has been tested. Anything still simulated will be labelled here.
+
+## Documents
+
+- [Architecture](docs/architecture.md): services, order journey, security, and what is still unconfirmed
+- [Screens](docs/screens.md): each screen, its French text and its empty and error states
+- [CLAUDE.md](CLAUDE.md): rules for working on the code
 
 ## Run it
 
-With Docker Desktop started:
+The commands will be added with the first Laravel version. Only Docker Desktop will be needed.
 
-```powershell
-docker compose up --build --wait
-```
+## Branches and CI
 
-| Address | Purpose |
-| --- | --- |
-| <http://localhost:3000/> | Name and deployed version |
-| <http://localhost:3000/health/live> | The process answers |
-| <http://localhost:3000/health/ready> | It can receive traffic |
-| <http://localhost:3000/metrics> | Prometheus metrics |
+`main` stays deployable. Each change gets its own branch and pull request. For now, [CI](.github/workflows/ci.yml) only searches the Git history for secrets. Tests and the image build will be added with the application.
 
-Stop it with `docker compose down`.
-
-## Develop
-
-Needs Node.js 24 or later. In `app`:
-
-```powershell
-npm ci
-npm run dev
-npm run lint
-npm run typecheck
-npm test
-```
-
-Tests fail below 80% coverage.
-
-## Branches
-
-`main` is always deployable. Each change gets its own branch (`feat/...`, `fix/...`, `ci/...`, `infra/...`) and a pull request, merged only when CI passes.
-
-## Pipeline
-
-Every push and pull request runs [ci.yml](.github/workflows/ci.yml):
-
-1. Lint, types and tests with a coverage report.
-2. Search for secrets in the whole Git history (Gitleaks).
-3. Image build, then a scan (Trivy). A high or critical flaw that has a fix stops the pipeline.
-4. On `main` only, publication to GitHub Container Registry, tagged with the commit.
+The first commit holds an earlier Node.js version, replaced by the Laravel plan.
