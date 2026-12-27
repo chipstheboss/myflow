@@ -150,5 +150,10 @@ jobs:
           for name in app web; do
             image="ghcr.io/${GITHUB_REPOSITORY,,}-$name:$GITHUB_SHA"
             docker tag "myflow-$name" "$image"
-            docker push "$image"
+            # The first push creates the package, and GitHub can refuse its tag for a moment.
+            for attempt in 1 2 3; do
+              docker push "$image" && break
+              if [ "$attempt" = 3 ]; then exit 1; fi
+              sleep 15
+            done
           done
