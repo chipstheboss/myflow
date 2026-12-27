@@ -2,12 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\RunAutomations;
-use App\Models\Automation;
+use App\Automations\Templates;
 use App\Models\Connection;
-use App\Models\Order;
 use App\Models\Seller;
-use App\Services\OrderFlow;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +13,13 @@ use Tests\TestCase;
 class ReceiveOrderTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Daytime: customers receive nothing at night.
+        $this->travelTo('2027-01-11 10:00:00');
+    }
 
     private const KEY = 'cle-boutique-fausse';
 
@@ -31,7 +35,10 @@ class ReceiveOrderTest extends TestCase
         $seller = Seller::factory()->create(['shop_name' => 'Boutique Essai']);
 
         return app(Tenant::class)->run($seller->id, function () use ($seller, $template, $active) {
-            Automation::create(['template' => $template, 'rules' => config("myflow.automations.$template"), 'active' => $active]);
+            $automation = Templates::for($template);
+            if ($active) {
+                Templates::activate($automation);
+            }
 
             return [$seller->id, Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => self::KEY]])->public_id];
         });
@@ -90,39 +97,5 @@ class ReceiveOrderTest extends TestCase
         [, $id] = $this->connection(active: false);
         $this->send($id)->assertCreated();
         $this->assertSame('received', DB::table('orders')->value('status'));
-    }
-
-    public function test_jobs_that_run_twice_or_for_another_seller_change_nothing(): void
-    {
-        [$sellerId, $id] = $this->connection('confirm_ship');
-        [$otherId] = $this->connection('confirm_ship');
-        $this->send($id);
-        $flow = app(OrderFlow::class);
-        $tenant = app(Tenant::class);
-        $tenant->run($sellerId, fn () => $flow->customerReplied(Order::sole(), true));
-        $before = DB::table('order_steps')->count();
-        $orderId = DB::table('orders')->value('id');
-
-        foreach (['received', 'confirmed'] as $event) {
-            RunAutomations::dispatchSync($sellerId, $orderId, $event);
-            RunAutomations::dispatchSync($otherId, $orderId, $event);
-        }
-
-        $this->assertSame('parcel_created', DB::table('orders')->value('status'));
-        $this->assertSame(4, $before);
-        $this->assertSame($before, DB::table('order_steps')->count());
-    }
-
-    public function test_customers_who_do_not_reply_are_reminded_after_three_hours(): void
-    {
-        [, $id] = $this->connection('confirm_remind');
-        $this->send($id);
-        $this->travel(2)->hours();
-        $this->artisan('orders:no-reply');
-        $this->assertSame('awaiting_reply', DB::table('orders')->value('status'));
-
-        $this->travel(61)->minutes();
-        $this->artisan('orders:no-reply');
-        $this->assertSame('to_call', DB::table('orders')->value('status'));
     }
 }

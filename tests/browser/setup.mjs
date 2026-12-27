@@ -50,11 +50,59 @@ async function sendOrder(address, key, number) {
     return response.status;
 }
 
+/** The shortest complete path, with every press counted by the page itself. A new press must be worth it. */
+async function shortest() {
+    const page = await (await browser.newContext({ baseURL: base, viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true, locale: 'fr-MA' })).newPage();
+    page.setDefaultTimeout(10_000);
+    page.on('pageerror', (error) => problems.push(`script: ${error.message}`));
+    const tap = (name) => page.getByRole('button', { name }).first().tap();
+    const step = (number) => page.getByText(`Étape ${number} sur 5`).waitFor();
+    await page.goto('/inscription');
+    await page.getByLabel('Votre nom').fill('Vendeur Essai');
+    await page.getByLabel('Adresse e-mail').fill(`court-${run}@example.com`);
+    await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
+    await tap('Créer mon compte');
+    await step(1);
+
+    const presses = [];
+    await page.exposeBinding('pressed', (_, name) => presses.push(name));
+    await page.addInitScript(() => addEventListener('click', (e) => {
+        const target = e.isTrusted && e.target.closest('button, a, label, summary');
+        if (target) window.pressed((target.getAttribute('aria-label') ?? target.textContent).trim().replace(/\s+/g, ' ').slice(0, 40));
+    }, true));
+    await page.reload();
+    await page.getByLabel('Nom de la boutique').fill('Boutique Essai');
+    await page.getByLabel('Ville').fill('Rabat');
+    await page.getByLabel('Téléphone').fill('06 00 00 00 00');
+    await tap('Continuer');
+    await step(2);
+    await tap('Copier : Adresse');
+    await tap('Copier : Clé secrète');
+    const [address, key] = [await page.getByLabel('Adresse', { exact: true }).inputValue(), await page.getByLabel('Clé secrète', { exact: true }).inputValue()];
+    await tap('Vérifier la connexion');
+    await page.getByText('Nous attendons votre commande').waitFor();
+    assert.equal(await sendOrder(address, key, `ELC-${run}`), 201);
+    await page.locator('main [data-state=connected]').waitFor();
+    await tap('Continuer');
+    await step(3);
+    await tap(/Livreur Démo A/);
+    await page.getByLabel('Clé Livreur Démo A').fill('fausse-cle-courte-1234');
+    await tap('Vérifier');
+    await step(4);
+    await tap('Continuer');
+    await step(5);
+    await tap('Oui, il confirme');
+    await tap('Activer l’automatisation');
+    await page.locator('[data-success]').waitFor();
+    console.log(`ok ${presses.length} presses from the first step to the success screen: ${presses.join(' > ')}`);
+    assert.equal(presses.length, 10);
+}
+
 try {
     // Account
     await page.goto('/inscription');
     await tap('Créer mon compte');
-    await see('Remplissez ce champ.');
+    await see('Ce champ est vide.');
     await check('inscription-erreur');
     const email = `vendeur-${run}@example.com`;
     await page.getByLabel('Votre nom').fill('Vendeur Essai');
@@ -68,16 +116,17 @@ try {
     await page.getByLabel('Ville').fill('Casablanca');
     await page.getByLabel('Téléphone').fill('123');
     await tap('Continuer');
-    await see('Écrivez un numéro marocain');
+    await see('Ce numéro n’est pas marocain.');
     await check('boutique-erreur');
     await page.getByLabel('Téléphone').fill('06 00 00 00 00');
     await tap('Continuer');
     await see('Étape 2 sur 5');
 
-    // Leave, log out, and come back to the same step
+    // Leave, log out, and come back to the same step. The key was shown, so it is now hidden.
     await page.getByRole('link', { name: 'Continuer plus tard' }).tap();
     await see('Vous en êtes à l’étape 2 sur 5');
     await check('accueil-reprendre');
+    await page.getByRole('link', { name: 'Réglages' }).tap();
     await tap('Se déconnecter');
     await page.getByLabel('Adresse e-mail').fill(email);
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
@@ -85,11 +134,15 @@ try {
     await see('Étape 2 sur 5');
 
     // 2. Ellectroma
-    await tap('Créer ma clé secrète');
+    await see('la clé reste cachée');
+    await tap('Créer une nouvelle clé');
+    await page.getByRole('dialog').getByRole('button', { name: 'Créer une nouvelle clé' }).tap();
     const address = await page.getByLabel('Adresse', { exact: true }).inputValue();
     const oldKey = await page.getByLabel('Clé secrète', { exact: true }).inputValue();
-    await tap('Copier : Clé secrète');
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), oldKey);
+    for (const [name, value] of [['Adresse', address], ['Clé secrète', oldKey]]) {
+        await tap(`Copier : ${name}`);
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), value);
+    }
     await state('none');
     await check('ellectroma-cle');
     await tap('Vérifier la connexion');
@@ -104,6 +157,10 @@ try {
     await see('la clé reste cachée');
     assert.ok(!(await page.content()).includes(oldKey), 'the key is shown again');
     await tap('Créer une nouvelle clé');
+    await see('L’ancienne clé ne marchera plus.');
+    await check('ellectroma-nouvelle-cle');
+    await page.getByRole('dialog').getByRole('button', { name: 'Créer une nouvelle clé' }).tap();
+    await page.getByLabel('Clé secrète', { exact: true }).waitFor();
     const key = await page.getByLabel('Clé secrète', { exact: true }).inputValue();
     assert.notEqual(key, oldKey);
     await tap('Vérifier la connexion');
@@ -117,75 +174,105 @@ try {
     await check('ellectroma-connectee');
     await tap('Continuer');
 
-    // 3. Ozon Express
+    // 3. Delivery company: search, ask for a missing one, then skip
     await see('Étape 3 sur 5');
-    await state('none');
+    await page.getByRole('button', { name: /Livreur Démo A/ }).waitFor();
+    assert.equal(await page.locator('input[type=password]').count(), 0, 'no field before choosing');
+    await check('livreur-liste');
+    await page.getByLabel('Chercher votre société').fill('demo b');
+    await page.getByRole('button', { name: /Livreur Démo A/ }).waitFor({ state: 'detached' });
+    await page.getByLabel('Chercher votre société').fill('Rapide Essai');
+    await see('Aucune société ne correspond');
+    await tap('Ma société n’est pas dans la liste');
+    assert.equal(await page.getByLabel('Nom de la société').inputValue(), 'Rapide Essai');
+    await check('livreur-absent');
+    await tap('Envoyer ma demande');
+    await see('Votre demande pour Rapide Essai est enregistrée.');
+    await check('livreur-demande');
     await tap('Je le ferai plus tard');
 
     // 4. Automation
     await see('Étape 4 sur 5');
     assert.ok(await page.getByRole('radio', { name: /Confirmer puis expédier/ }).isChecked());
     assert.equal(await page.getByRole('radio').count(), 3);
-    // Ozon Express was skipped, so it has no tick
-    assert.equal(await page.getByRole('link', { name: '3. Ozon Express' }).textContent(), '3');
+    // The courier was skipped, so it has no tick
+    assert.equal(await page.getByRole('link', { name: '3. Livreur' }).textContent().then((text) => text.trim()), '3');
     await check('automatisation');
     await tap('Continuer');
 
     // 5. Test, which asks for the missing courier
     await see('Étape 5 sur 5');
-    await tap('Créer une commande d’essai');
     await see('Que répond le client ?');
     await see('249,00 DH');
     await check('essai-question');
     await tap('Oui, il confirme');
     await see('L’essai est terminé.');
-    await see('connectez d’abord Ozon Express');
+    await see('connectez d’abord un livreur');
     await check('essai-livreur-manquant');
-    await page.getByRole('link', { name: 'Connecter Ozon Express' }).tap();
+    await page.getByRole('link', { name: 'Connecter un livreur' }).tap();
 
     await see('Étape 3 sur 5');
-    await page.getByLabel('Clé Ozon Express').fill('REFUS');
+    await page.getByRole('button', { name: /Livreur Démo A/ }).tap();
+    await page.getByLabel('Clé Livreur Démo A').fill('REFUS');
+    await check('livreur-champs');
     await tap('Vérifier');
     await state('problem');
-    await check('ozon-probleme');
-    const courierKey = `fausse-cle-ozon-${run}-FIN9`;
-    await page.getByLabel('Clé Ozon Express').fill(courierKey);
+    await check('livreur-probleme');
+    const courierKey = `fausse-cle-livreur-${run}-FIN9`;
+    await page.getByLabel('Clé Livreur Démo A').fill(courierKey);
     await tap('Vérifier');
-    await state('connected');
-    await see('n’a pas été contacté');
-    assert.equal(await page.getByLabel('Clé Ozon Express').inputValue(), '');
-    await page.reload();
-    assert.ok(!(await page.content()).includes(courierKey), 'the courier key is shown again');
-    await check('ozon-connecte');
-    await tap('Continuer');
-    await see('Étape 4 sur 5');
-    await tap('Continuer');
 
-    // Test again, then turn it on
+    // Straight back to the finished test: nothing to do twice
+    await see('Livreur Démo A est connecté.');
+    await see('aucune entreprise n’a été contactée');
     await see('Étape 5 sur 5');
-    await tap('Recommencer l’essai');
-    await tap('Oui, il confirme');
-    await see('Suivi : TEST-');
     await check('essai-termine');
     await tap('Activer l’automatisation');
-    await see('Votre automatisation est activée.');
-    await check('accueil-active');
+    await page.locator('[data-success]').waitFor();
+    await see('elle s’occupe maintenant de chaque nouvelle commande');
+    await check('succes');
+    await page.getByRole('link', { name: 'Aller à l’accueil' }).tap();
+
+    // The settings: the key is half hidden, then replaced, and the company disconnected and connected again
+    await page.getByRole('link', { name: 'Réglages' }).tap();
+    await page.getByRole('link', { name: 'Gérer Livreur Démo A' }).waitFor();
+    await check('reglages');
+    await page.getByRole('link', { name: 'Gérer Livreur Démo A' }).tap();
+    await see('••••FIN9');
+    assert.ok(!(await page.content()).includes(courierKey), 'the courier key is shown again');
+    await check('livreur-gerer');
+    await tap('Remplacer mes accès');
+    const newCourierKey = `fausse-cle-livreur-${run}-NEUF`;
+    await page.getByLabel('Clé Livreur Démo A').fill(newCourierKey);
+    await tap('Vérifier');
+    await see('••••NEUF');
+    await tap('Déconnecter');
+    await see('Les colis déjà créés restent dans votre suivi');
+    await check('livreur-deconnecter');
+    await tap('Oui, déconnecter');
+    await see('Livreur Démo A est déconnecté.');
+    await check('reglages-deconnecte');
+    await page.getByRole('link', { name: 'Ajouter un livreur' }).tap();
+    await page.getByRole('button', { name: /Livreur Démo A/ }).tap();
+    await page.getByLabel('Clé Livreur Démo A').fill(newCourierKey);
+    await tap('Vérifier');
+    await see('C’est votre livreur habituel.');
+    await page.goto('/');
 
     // The automation is really on: a new order from the store is handled by the worker
     assert.equal(await sendOrder(address, key, `EL-${run}-2`), 201);
-    await assert.doesNotReject(async () => {
-        for (let i = 0; i < 10; i++) {
-            await page.reload();
-            if (await page.getByText('En attente de réponse').count()) return;
-            await page.waitForTimeout(500);
-        }
-        throw new Error('the worker did not run the automation');
-    });
+    await page.reload();
     await check('accueil-nouvelle-commande');
+    // The page gives the time in Morocco. Customers receive nothing from 21:00 to 09:00: the message waits for the morning.
+    await page.getByRole('link', { name: `EL-${run}-2` }).first().click();
+    const hour = Number((await page.getByText(/\d{2}:\d{2} : Commande reçue/).first().innerText()).match(/(\d{2}):\d{2} :/)[1]);
+    await see(hour >= 21 || hour < 9 ? /La suite est prévue le .* à 09:00/ : 'Attend la réponse du client.');
+    console.log(`ok a store order at ${hour} h in Morocco`);
 
+    await shortest();
     assert.deepEqual(problems, []);
     // Fake keys, printed so the logs can be searched for them
-    console.log(`KEYS ${oldKey} ${key} ${courierKey}`);
+    console.log(`KEYS ${oldKey} ${key} ${courierKey} ${newCourierKey}`);
     console.log('PASS');
 } catch (error) {
     await page.screenshot({ path: new URL('failure.png', results).pathname.replace(/^\/([A-Z]:)/, '$1'), fullPage: true });

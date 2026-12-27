@@ -1,29 +1,34 @@
 # Screens
 
-Built so far: sign-up, sign-in, the guided setup and a first version of **Accueil**. The other screens are planned. For built screens, the text in `lang/fr` is the reference.
+Built so far: sign-up, sign-in, the guided setup, automations, the test mode, **Accueil**, **Suivi** and the order page. The five menu pages exist in a simple form. The other screens are planned. For built screens, the text in `lang/fr` is the reference.
 
 ## Rules for every screen
 
 - Designed for a 360 px wide phone first. One column, one main button, large enough to press with a thumb.
-- A bar at the bottom holds **Accueil**, **Commandes**, **Automatisations** and **Réglages**. On a computer it moves to the left.
+- The menu has five items and never more: **Accueil**, **Suivi**, **Automatisations**, **Messages** and **Réglages**. It is a bar at the bottom on phones and a side menu from 768 px. It is hidden during the guided setup, which shows one task at a time.
 - A status always has a word and an icon, never only a color.
+- One main (solid blue) button per screen. An empty page gives the benefit in one sentence and one button to start.
 - Errors say what happened and what to do next. Technical details appear only in "Avancé".
 - Anything simulated carries the label **Test**.
+
+### Look
+
+The idea is a parcel's route: solid blue for the road already travelled, a yellow stop for where things are now, dots for the road ahead. It appears in the order journey, the setup steps, waiting and empty pages. Every color, text size, space and corner is set once in `resources/css/app.css`. `/composants` shows all components, in development only.
 
 ### Words shown to the seller
 
 | Status in the code | Text |
 | --- | --- |
-| `received` | Nouvelle |
+| `received` | Reçue |
 | `awaiting_reply` | En attente de réponse |
 | `to_call` | À appeler |
 | `confirmed` | Confirmée |
 | `cancelled` | Annulée |
 | `parcel_created` | Colis préparé |
 | `shipped` | Expédiée |
-| `out_for_delivery` | En cours de livraison |
+| `out_for_delivery` | En livraison |
 | `delivered` | Livrée |
-| `refused` | Refusée à la livraison |
+| `refused` | Livraison échouée |
 | `returned` | Retournée |
 
 "À vérifier" is a warning added to a status, not a status.
@@ -39,90 +44,111 @@ Built so far: sign-up, sign-in, the guided setup and a first version of **Accuei
 Opens after sign-up. Each step is saved, and the seller can leave with "Continuer plus tard" and return to the same step.
 
 1. **Votre boutique:** name, city, phone.
-2. **Connecter Ellectroma:** address and secret key to copy, then "Vérifier la connexion" waits for a test order. The key is shown once.
-3. **Connecter Ozon Express:** key and optional customer number, then "Vérifier".
-4. **Votre première automatisation:** three cards, with "Confirmer puis expédier" already chosen.
-5. **Faire un essai:** a fake order, then "Activer l'automatisation".
+2. **Connecter Ellectroma:** the address and secret key are ready to copy, then "Vérifier la connexion" waits for a test order and shows its number. The key is shown once, on the visit that creates it.
+3. **Connecter votre société de livraison:** cards with a search. The fields appear only after choosing, each with one sentence on where to find it, then "Vérifier". Simulated companies carry **Test**. "Ma société n'est pas dans la liste" records the company's name.
+4. **Votre première automatisation:** three cards, with "Confirmer puis expédier" already chosen. "Continuer" also starts the test.
+5. **Faire un essai:** the seller answers for a fake customer, then "Activer l'automatisation".
 
-Steps 2 and 3 can be skipped with "Je le ferai plus tard". "Confirmer puis expédier" cannot be turned on before Ozon Express is connected.
+The end is a success screen: what is on, the state of both connections, and that messages and parcels are simulated. If the store is missing, its main button connects it.
+
+Steps 2 and 3 can be skipped with "Je le ferai plus tard". "Confirmer puis expédier" cannot be turned on before a delivery company is connected. After connecting it, the seller returns to the finished test.
+
+**Presses:** 10 from step 1 to the success screen. `setup.mjs` counts them and fails if one is added.
 
 ## 2. Accueil
 
-The dashboard. It answers "What must I do now?" before showing figures.
+It answers "What must I do now?" before showing figures.
 
-- **Top:** "À faire", with orders to call, orders to check and connections with a problem. Each line opens the right screen.
-- **Below:** for today, 7 days or 30 days: commandes reçues, confirmées, livrées, retournées, and the value of delivered orders in DH. Test orders are never counted.
-- **First visit:** three steps: "Connectez votre boutique", "Connectez votre livreur", "Activez une automatisation", then "Faire un essai".
+- **À traiter:** customers to call, unknown cities, messages, failed deliveries, parcels to check, delivery company, and the seller's own alerts. Each group shows 3 orders and how many are left. A connection with a problem comes first.
 - **Nothing to do:** "Tout est à jour."
+- **Argent encore à recevoir:** delivered orders not marked as paid, with a link to mark them.
+- **Rates:** confirmation, delivery and return, for 7, 30 or 90 days or since the beginning. Each shows its formula and its two numbers: "203 livrés sur 270 terminés".
+- **Results:** by delivery company, city (5), product (5) and automation.
+- **Too little:** "Pas encore de données" under 5 orders. Test orders are never counted, and the page says so.
 
-## 3. Commandes
+## 3. Suivi
 
-- **Shows:** one card per order with number, customer, city, amount, status and time.
-- **Search:** by number, name or phone. Filters: "À traiter", "En livraison", "Terminées", "Toutes".
-- **Empty:** "Aucune commande pour le moment. Elles apparaîtront ici dès qu'un client commande."
-- **No result:** "Aucune commande trouvée." with "Effacer la recherche"
+- **Shows:** cards on phones and tablets, a table on computers, 20 orders per page. Each has the journey: Reçue → Confirmée → Expédiée → En livraison → Livrée.
+- **Other endings:** Annulée, Échouée and Retournée replace the last stop, with their own icon and word.
+- **Search:** name, phone, order number or tracking number, with or without accents and spaces.
+- **Filters:** status, city, delivery company, dates and money. They stay in the page's address, for the "back" button.
+- **No result:** "Aucune commande trouvée" with a button to clear everything.
 
-## 4. Parcours de la commande
+## 4. Page d'une commande
 
-The main screen of the demo.
+- **Top:** number, status, then "Confirmer la commande", "Appeler le client" and "Annuler la commande". Confirming and cancelling ask first. Cancelling is possible until the parcel is created.
+- **À traiter:** what is wrong and what to do, with "Réessayer" when it is safe.
+- **Uncertain parcel:** MyFlow asks the company first. If it cannot, the seller types the tracking number they found, or confirms that the parcel does not exist.
+- **Uncertain message:** never offered again, because the customer may have received it.
+- **Journey:** the five stops from top to bottom with their dates and what happened. "Le livreur ne l'a pas signalé" when a company skipped one.
+- **Below:** customer, products, delivery, money received or not, messages, and what each automation did in plain French.
 
-- **Top:** number, current status, amount to collect, and buttons to call the customer or open WhatsApp.
-- **Middle:** the journey from top to bottom: Boutique, Confirmation, Colis, Livraison. Finished steps show their time, the current step is highlighted, and later steps are grey.
-- **Under each step:** what happened, in one sentence: "Message envoyé à 14:02", "Le client a confirmé à 14:10", "Boutique mise à jour".
-- **Bottom:** products, address and delivery tracking number.
-- **Main button:** the next useful action only: "Confirmer la commande", "Envoyer au livreur" or "Réessayer". "Annuler la commande" is separate and asks for confirmation.
-- **Problem:** "Le livreur n'a pas répondu. Votre commande est bien enregistrée." with "Réessayer"
-- **Uncertain parcel:** "Nous ne savons pas si le colis a été créé. Vérifiez chez Ozon Express avant de réessayer."
-
-The page refreshes by itself.
+The page refreshes by itself, faster while something is happening. An address cannot be corrected here yet.
 
 ## 5. Automatisations
 
-- **Shows:** ready-made automations as sentences, each with an on/off switch and "Modifier".
-
-| Name | Sentence |
-| --- | --- |
-| Confirmer sur WhatsApp | Quand une commande arrive, demander au client de confirmer. |
-| Relancer le client | S'il ne répond pas après 3 heures, envoyer un rappel, puis m'indiquer de l'appeler. |
-| Envoyer au livreur | Quand une commande est confirmée, préparer le colis chez Ozon Express. |
-| Prévenir de la livraison | Quand le colis est en cours de livraison, prévenir le client. |
-| Signaler un refus | Quand un client refuse son colis, l'ajouter à « À faire ». |
-
-- **Missing connection:** the switch stays off, with "Connectez d'abord Ozon Express" and a link.
+- **Shows:** each automation with its name, one sentence, its switch and how many real or demo orders it handled. The guided setup's test is not counted. "Brouillon" means never turned on. "Changements à appliquer" means it runs with its old version.
+- **Actions:** "Modifier", "Dupliquer" (the copy is off) and "Supprimer", with a confirmation.
+- **Switch:** if something is missing, it stays off and the editor opens with the problems.
+- **Two questions:** turning on an automation that asks new orders stops the other one, and says so.
 - **Button:** "Créer une automatisation"
+
+"Créer" shows five cards, then a small "Partir de zéro".
+
+| Name | What it does |
+| --- | --- |
+| Confirmer puis expédier | Asks the customer, then prepares the parcel if they say yes |
+| Relancer un client qui ne répond pas | Reminder after 3 hours, then "À appeler" 3 hours later |
+| Prévenir le client que son colis arrive | Message when the parcel is out for delivery, with the amount to prepare |
+| M'alerter quand une livraison échoue | Adds the order to "À traiter" |
+| Remercier le client après la livraison | Message 2 hours after the delivery |
 
 ## 6. Éditeur simple
 
-Three blocks from top to bottom, with choices from lists. No canvas and nothing to code.
+A vertical list that reads like a sentence. No canvas and nothing to code.
 
-1. **Quand:** une commande arrive, est confirmée, est annulée, est en cours de livraison, est livrée, est refusée, or le client ne répond pas.
-2. **Si** (optional): la ville est, le montant dépasse, le montant est inférieur à.
-3. **Alors:** envoyer un message WhatsApp, envoyer au livreur, ajouter à « À faire ». Each action can wait first: "tout de suite", "après 1 heure", "après 3 heures", "le lendemain".
+1. **Quand:** one of nine moments, from "Une commande arrive" to "Le colis est retourné".
+2. **Seulement si** (hidden until added): amount, city, product or status. All conditions must be true.
+3. **Alors:** up to 8 steps: ask the customer, send a message, wait, ship, change the status, alert the seller. Only the steps possible after the chosen moment are offered.
 
-- **Always visible:** the whole automation as one sentence, so the seller can check it.
-- **Messages:** chosen from approved texts with a preview. Free text depends on WhatsApp's rules, which are not confirmed yet.
-- **Buttons:** "Faire un essai", then "Enregistrer"
-- **Error:** beside the block concerned: "Choisissez au moins une action."
+- **Changing a part:** tapping it opens a small window, already filled in, such as 2 hours for a wait.
+- **Order:** up and down buttons, or drag with the dots.
+- **Texts:** the text on one side and a phone preview on the other, or two tabs, "Texte" and "Aperçu", below 768 px. The order's details are buttons that add [nom du client] or [montant]. The delivery company and tracking number are offered once the parcel exists. A counter shows the length, up to 1 000. "Choisir un texte prêt" offers French and Darija, with "À relire" on Darija, and "Reprendre mon texte" goes back. WhatsApp's own rules for texts are not confirmed yet.
+- **Answer buttons:** yes, no, and an optional third one such as "Appelez-moi".
+- **Expédier:** the usual company, or another connected one. With none, it explains why and links to the setup.
+- **"En résumé":** the whole automation in French, from what is saved.
+- **Saving:** automatic. An active automation keeps its old version until "Appliquer les changements". "Abandonner mes changements" goes back to it.
+- **Problems:** shown after "Activer", in a list and beside each part, with "Corriger" to open it.
 
 ## 7. Mode test
 
-- **Purpose:** see the whole journey without a real customer or parcel.
-- **Start:** "Créer une commande d'essai" fills in a fake customer.
-- **Then:** the normal journey screen with a **Test** banner: "Aucun message ni colis réel ne sera envoyé."
-- **Controls:** "Le client répond Oui", "Le client répond Non", "Pas de réponse", then "Colis récupéré", "En cours de livraison", "Livré", "Refusé".
-- **End:** "L'essai est terminé." with "Recommencer" and "Activer l'automatisation"
+Opened with "Tester", on each automation in the list and in the editor. If a text or a time is missing, the editor opens with what to fill in.
 
-## 8. Connexions
+- **Banner:** "Tout est faux ici", with **Test**. It tests the latest changes, even before they are applied.
+- **Fausse commande:** name, product, amount, city and address can be changed or emptied. The phone is fake and fixed, so no real one can be typed.
+- **Ce qui se passe:** the automation from top to bottom. Each step says what it did, with the text and its buttons. A condition that stops says what the order has instead: "Condition non remplie : cette commande est à 249,00 DH."
+- **Client:** the buttons of the question, and "Il ne répond pas" when a wait is running.
+- **Faux colis:** "Le livreur le ramasse", "Il part en livraison", then "Il est livré" or "La livraison échoue".
+- **End:** "Le test est terminé." with "Recommencer" and "Changer la fausse commande".
+
+## 8. Messages
+
+What customers received, newest first, with the customer and order number. Simulated messages carry **Test**. The first version is built.
+
+## 9. Connexions
 
 Opened from **Réglages**.
 
-- **Shows:** Ellectroma and Ozon Express, each "Connectée", "Non connectée" or "Problème", with the time of the last exchange. WhatsApp is shown as ready or not. The platform manages it, so the seller has nothing to set up.
-- **Ellectroma:** "Copiez ce code et collez-le dans les réglages de votre boutique." with "Copier le code", then "Vérifier la connexion".
-- **Ozon Express:** the fields depend on what Ozon Express requires, which is not confirmed yet.
+- **Shows:** Ellectroma and each delivery company, as "Connectée", "Non connectée" or "Problème", with the time of the last exchange. WhatsApp is shown as ready or not. The platform manages it, so the seller has nothing to set up.
+- **Ellectroma:** opens step 2 of the setup. "Créer une nouvelle clé" asks first, because the old one stops working.
+- **Delivery companies:** the connected ones, with "Habituel" on the default one, then "Ajouter un livreur". Its page shows the state, the access details half hidden, "Remplacer mes accès", "En faire mon livreur habituel" and "Déconnecter".
+- **Choix du livreur:** the usual company, then another one for some cities. If a company has a problem, the order waits.
+- **Villes à reconnaître:** one card per city, with the company's list. The most similar names come first, but the seller always chooses. Waiting orders then continue. A choice can be corrected later.
+- **Démonstration:** not a seller's screen. It is clearly labelled and off in production.
 - **Problem:** "Nous n'arrivons plus à joindre votre boutique. Vos commandes déjà reçues sont en sécurité."
-- **Disconnect:** asks for confirmation and explains that existing orders are kept.
+- **Disconnect:** asks first. The access details are erased and the parcels stay in Suivi, without news until the company is connected again. No other company takes the orders by itself: they wait for the seller's choice.
 
-## 9. Avancé
+## 10. Avancé
 
 The only page where technical words are allowed. It is opened from the bottom of **Réglages**, with "Cette page est destinée à la personne qui gère votre site."
 

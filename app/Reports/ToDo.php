@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Reports;
+
+use App\Couriers\Couriers;
+use App\Enums\OrderStatus;
+use App\Models\Alert;
+use App\Models\Connection;
+use App\Models\Order;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+/** What needs the seller now. Orders come from their status, and the rest from the alerts that are still open. */
+final class ToDo
+{
+    private const SHOWN = 3;
+
+    /** @var array<string, list<string>> */
+    private const ALERTS = [
+        'city' => ['city_unknown'],
+        'message' => ['message_uncertain', 'message_failed', 'message_limit', 'step_failed'],
+        'parcel' => ['parcel_uncertain', 'parcel_failed', 'parcel_refused', 'parcel_after_cancel', 'not_confirmed', 'address_incomplete'],
+        'company' => ['courier_rejected', 'courier_missing'],
+    ];
+
+    /** They disappear alone once solved, so the seller has nothing to tick. */
+    private const SOLVED_ALONE = ['city_unknown', 'courier_rejected', 'courier_missing'];
+
+    /** @return Collection<int, Connection> */
+    public static function connections(): Collection
+    {
+        return Connection::whereNotNull('problem')->whereIn('company', ['', ...Couriers::codes()])->oldest('id')->get();
+    }
+
+    /**
+     * @return array<string, array{total: int, more: ?string, items: list<array{order: Order, texts: list<string>, link: ?array{string, string}, alert: ?int}>}>
+     */
+    public static function groups(): array
+    {
+        $groups = [];
+        $listed = [];
+        foreach (['no_answer' => OrderStatus::ToCall, 'delivery' => OrderStatus::Refused] as $group => $status) {
+            $orders = Order::fromStore()->where('status', $status);
+            $total = (clone $orders)->count();
+            $items = $orders->with(['alerts' => fn ($query) => $query->whereNull('done_at')->where('key', 'like', 'text:%')])
+                ->oldest('status_changed_at')->oldest('id')->limit(self::SHOWN)->get();
+            $listed = [...$listed, ...$items->modelKeys()];
+            $groups[$group] = ['total' => $total, 'more' => $total > self::SHOWN ? route('orders', ['statut' => $status->value]) : null, 'items' => $items->map(fn (Order $order) => [
+                'order' => $order, 'link' => null, 'alert' => null,
+                'texts' => [__('todo.text.'.($order->callback_at !== null && $group === 'no_answer' ? 'callback' : $group)), ...$order->alerts->pluck('text')],
+            ])->all()];
+        }
+
+        $open = fn () => Alert::whereNull('done_at')->where('is_test', false);
+        foreach (self::ALERTS as $group => $problems) {
+            $groups[$group] = self::alerts($open()->whereIn('key', array_map(fn ($problem) => "problem:$problem", $problems)));
+        }
+        // What the seller's own automations wrote, unless it is already said above.
+        $groups['own'] = self::alerts($open()->where('key', 'not like', 'problem:%')->whereNotIn('order_id', $listed));
+
+        return array_filter(array_replace(array_flip(['no_answer', 'city', 'message', 'delivery', 'parcel', 'company', 'own']), $groups), fn ($group) => $group['total'] > 0);
+    }
+
+    /** @return array<string, mixed> */
+    private static function alerts($query): array
+    {
+        return ['total' => (clone $query)->count(), 'more' => null, 'items' => $query->with('order')->oldest('id')->limit(self::SHOWN)->get()->map(function (Alert $alert) {
+            $problem = Str::after($alert->key, 'problem:');
+            $route = ['city_unknown' => route('settings.cities'), 'courier_missing' => route('settings.connect'), 'courier_rejected' => route('settings.connect')][$problem] ?? null;
+
+            return [
+                'order' => $alert->order, 'texts' => [$alert->text], 'link' => $route === null ? null : [__("alerts.links.$problem"), $route],
+                'alert' => in_array($problem, self::SOLVED_ALONE, true) ? null : $alert->id,
+            ];
+        })->all()];
+    }
+}

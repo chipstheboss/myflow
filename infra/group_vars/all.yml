@@ -1,0 +1,22 @@
+image_prefix: ghcr.io/chipstheboss/myflow
+ansible_ssh_private_key_file: /root/.ssh/myflow_admin
+admin_key: /root/.ssh/myflow_admin.pub
+github_key: /root/.ssh/myflow_github.pub
+ssh_port: "{{ ansible_port | default(22) }}"
+# When a security update needs a restart (UTC). The site is away for a minute or two.
+reboot_time: "04:30"
+rescue_minutes: 10
+# Always a new connection, never one that was already open.
+ssh_as_deploy:
+  - ssh
+  - -o
+  - BatchMode=yes
+  - -o
+  - ControlPath=none
+  - -o
+  - ConnectTimeout=10
+  - -i
+  - "{{ ansible_ssh_private_key_file }}"
+  - -p
+  - "{{ ssh_port }}"
+  - "deploy@{{ ansible_host }}"

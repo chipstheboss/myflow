@@ -11,7 +11,7 @@ class Seller extends Authenticatable
 
     public const LAST_STEP = 5;
 
-    protected $fillable = ['name', 'email', 'password', 'shop_name', 'shop_city', 'shop_phone', 'setup_step', 'setup_completed_at'];
+    protected $fillable = ['name', 'email', 'password', 'shop_name', 'shop_city', 'shop_phone', 'setup_step', 'setup_completed_at', 'courier'];
 
     protected $hidden = ['password', 'remember_token'];
 

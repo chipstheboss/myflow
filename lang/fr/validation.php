@@ -1,22 +1,23 @@
 <?php
 
-// Only the rules used on the seller's screens.
+// Only the rules used on the seller's screens. Each one says what happened, then what to do.
 return [
-    'required' => 'Remplissez ce champ.',
-    'string' => 'Ce texte n’est pas valable.',
-    'email' => 'Écrivez une adresse e-mail complète, comme nom@exemple.com.',
-    'lowercase' => 'Écrivez l’adresse e-mail en minuscules.',
-    'max' => ['string' => 'Ce texte est trop long (:max caractères au maximum).'],
-    'min' => ['string' => 'Écrivez au moins :min caractères.'],
-    'in' => 'Choisissez une des propositions.',
+    'required' => 'Ce champ est vide. Remplissez-le pour continuer.',
+    'string' => 'Ce texte n’est pas lisible. Écrivez-le de nouveau.',
+    'email' => 'Cette adresse est incomplète. Écrivez-la comme nom@exemple.com.',
+    'lowercase' => 'Cette adresse contient des majuscules. Écrivez-la en minuscules.',
+    'max' => ['string' => 'Ce texte est trop long. Gardez :max caractères au maximum.'],
+    'min' => ['string' => 'Ce texte est trop court. Écrivez au moins :min caractères.'],
+    'in' => 'Ce choix n’existe pas. Choisissez une des propositions.',
     'custom' => [
-        'email' => ['unique' => 'Un compte existe déjà avec cette adresse. Connectez-vous.'],
-        'shopName' => ['required' => 'Écrivez le nom de votre boutique.'],
-        'shopCity' => ['required' => 'Écrivez votre ville.'],
-        'shopPhone' => [
-            'required' => 'Écrivez votre numéro de téléphone.',
-            'regex' => 'Écrivez un numéro marocain, comme 06 12 34 56 78.',
-        ],
-        'courierKey' => ['required' => 'Collez la clé de votre compte Ozon Express.'],
+        'email' => ['unique' => 'Un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez une autre adresse.'],
+        'password' => ['min' => ['string' => 'Ce mot de passe est trop court. Écrivez au moins :min caractères.']],
+        'shopPhone' => ['regex' => 'Ce numéro n’est pas marocain. Écrivez-le comme 06 12 34 56 78.'],
+        'form.total' => ['required' => 'Le montant est vide. Écrivez un montant en chiffres, par exemple 300.', 'regex' => 'Ce montant n’est pas lisible. Écrivez-le en chiffres, par exemple 249,50.'],
+        'access.key' => ['required' => 'La clé manque. Copiez-la depuis votre compte chez ce livreur, puis collez-la ici.'],
+        'access.customer_number' => ['required' => 'Le numéro client manque. Copiez-le depuis votre compte chez ce livreur, puis collez-le ici.'],
+        'choice.*' => ['required' => 'Aucune ville n’est choisie. Choisissez-en une dans la liste.'],
+        'cityCompany' => ['required' => 'Aucun livreur n’est choisi. Choisissez-en un dans la liste.'],
+        'usual' => ['required' => 'Aucun livreur n’est choisi. Choisissez-en un.'],
     ],
 ];

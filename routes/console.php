@@ -2,4 +2,6 @@
 
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('orders:no-reply')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('automations:recover')->everyMinute()->withoutOverlapping();
+Schedule::command('couriers:ask')->everyMinute()->withoutOverlapping();
+Schedule::command('couriers:ask --check')->dailyAt('04:00')->withoutOverlapping();

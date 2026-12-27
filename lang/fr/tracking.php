@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'search' => 'Chercher une commande',
+    'search_help' => 'Par nom, téléphone, numéro de commande ou numéro de suivi.',
+    'filter' => 'Filtrer',
+    'status' => 'Statut',
+    'all_statuses' => 'Tous les statuts',
+    'city' => 'Ville',
+    'all_cities' => 'Toutes les villes',
+    'company' => 'Livreur',
+    'all_companies' => 'Tous les livreurs',
+    'from' => 'Reçue à partir du',
+    'to' => 'Reçue jusqu’au',
+    'money' => 'Argent',
+    'all_money' => 'Peu importe',
+    'to_receive' => 'Argent à recevoir',
+    'received' => 'Argent reçu',
+    'mark_paid' => 'J’ai reçu l’argent',
+    'paid' => 'Commande :number : l’argent est noté comme reçu.',
+    'count' => '{1} 1 commande|[2,*] :count commandes',
+    'none_title' => 'Aucune commande trouvée',
+    'none_text' => 'Vérifiez ce que vous avez écrit, ou effacez la recherche et les filtres.',
+    'clear' => 'Tout effacer',
+    'no_company' => 'Pas encore de livreur',
+    'columns' => ['order' => 'Commande', 'customer' => 'Client', 'journey' => 'Parcours', 'delivery' => 'Livreur', 'total' => 'Total'],
+];

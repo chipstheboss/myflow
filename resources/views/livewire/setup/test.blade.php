@@ -1,72 +1,59 @@
-@php($waiting = in_array($order?->status->value, ['awaiting_reply'], true))
-<div>
-    <h1>{{ __('setup.test.heading') }}</h1>
-    <p class="mt-2 font-semibold">{{ __("automations.{$automation->template}.name") }}</p>
-    <p class="text-soft mt-1">{{ __('setup.test.intro') }}</p>
-</div>
+@php($waiting = $order?->status->value === 'awaiting_reply')
+<x-heading :title="__('setup.test.heading')" :intro="__('setup.test.intro')">
+    <p class="mt-3 font-semibold">{{ $automation->title() }}</p>
+</x-heading>
 
 @if ($order === null)
-    <button wire:click="startTest" class="btn-main">{{ __('setup.test.start') }}</button>
+    <x-button wire:click="startTest">{{ __('setup.test.start') }}</x-button>
 @else
-    <section class="card" @unless ($finished) wire:poll.1s @endunless>
-        <div class="flex items-start justify-between gap-3">
+    <x-card :attributes="new \Illuminate\View\ComponentAttributeBag($finished ? [] : ['wire:poll.1s' => ''])">
+        <div class="mb-5 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div>
-                <p class="font-semibold">{{ $order->number }} <span class="bg-sun ml-1 rounded px-1.5 text-sm">{{ __('orders.test') }}</span></p>
-                <p class="text-soft text-sm">{{ $order->customer_name }}, {{ $order->city }}</p>
+                <p class="font-semibold">{{ $order->number }} <x-test-mark /></p>
+                <p class="text-soft text-small">{{ $order->customer_name }}, {{ $order->city }}, {{ __('orders.amount', ['total' => $order->amount()]) }}</p>
             </div>
-            <p class="shrink-0 font-semibold">{{ __('orders.amount', ['total' => $order->amount()]) }}</p>
+            <div role="status"><x-status :status="$order->status" /></div>
         </div>
-        <p role="status" data-status="{{ $order->status->value }}" class="bg-brand-pale mt-3 inline-block rounded-full px-3 py-1 text-sm font-semibold">{{ $order->status->label() }}</p>
-
-        <ol class="border-brand mt-4 ml-1.5 flex flex-col gap-4 border-l-2">
+        <x-journey>
             @foreach ($order->steps as $line)
-                <li wire:key="step-{{ $line->id }}" class="relative pl-5">
-                    <span aria-hidden="true" class="bg-brand absolute top-1.5 -left-[7px] size-3 rounded-full"></span>
-                    <p class="font-medium">{{ __("orders.step.{$line->type}") }}</p>
-                    @if ($line->text)
-                        <p class="bg-ok-pale mt-2 rounded-xl rounded-tl-none p-3 text-sm">{{ $line->text }}</p>
-                    @endif
-                    @if ($line->type === 'parcel_created')
-                        <p class="text-soft text-sm">{{ __('orders.tracking', ['number' => $order->tracking_number]) }}</p>
-                    @endif
-                </li>
+                @php($last = $loop->last && ! $finished)
+                <x-journey.stop wire:key="step-{{ $line->id }}" :title="__('orders.step.'.$line->type)" :state="$last ? 'current' : 'done'"
+                    :time="$line->created_at->timezone('Africa/Casablanca')->format('H:i')">
+                    @if ($line->text)<x-bubble>{{ $line->text }}</x-bubble>@endif
+                    @if ($line->detail){{ $line->detail }}.@endif
+                    @if ($line->type === 'parcel_created'){{ __('orders.tracking', ['number' => $order->tracking_number]) }}@endif
+                </x-journey.stop>
             @endforeach
-        </ol>
+        </x-journey>
         @unless ($waiting || $finished)
-            <p class="text-soft mt-4">{{ __('setup.test.working') }}</p>
+            <x-loading class="mt-5" :text="__('setup.test.working')" />
         @endunless
-    </section>
+    </x-card>
 
     @if ($waiting)
-        <section class="flex flex-col gap-3">
-            <h2>{{ __('setup.test.question') }}</h2>
-            <button wire:click="reply(true)" class="btn-main">{{ __('setup.test.yes') }}</button>
-            <button wire:click="reply(false)" class="btn-second">{{ __('setup.test.no') }}</button>
-            @if ($automation->actionsFor('no_reply'))
-                <button wire:click="noReply" class="btn-second">{{ __('setup.test.silent') }}</button>
+        <section class="flex flex-col gap-3" aria-labelledby="question">
+            <h2 id="question" class="text-lead font-semibold">{{ __('setup.test.question') }}</h2>
+            <x-button wire:click="reply(true)">{{ __('setup.test.yes') }}</x-button>
+            <x-button variant="second" wire:click="reply(false)">{{ __('setup.test.no') }}</x-button>
+            @if ($automation->definition()->has('wait'))
+                <x-button variant="second" wire:click="noReply">{{ __('setup.test.silent') }}</x-button>
             @endif
         </section>
     @endif
 
     @if ($finished)
-        <p role="status" class="font-semibold">✓ {{ __('setup.test.done') }}</p>
-        @if ($automation->active)
-            <p>{{ __('setup.test.already_active') }}</p>
-            <a class="btn-main" href="{{ route('home') }}">{{ __('setup.test.home') }}</a>
-        @elseif ($courierMissing)
-            <div class="card">
-                <p class="font-semibold">{{ __('setup.test.courier_missing') }}</p>
-                <a class="btn-main mt-4" href="{{ route('setup', 3) }}">{{ __('setup.test.courier_link') }}</a>
-                <a class="btn-link mt-2" href="{{ route('setup', 4) }}">{{ __('setup.test.other_link') }}</a>
-            </div>
+        @if ($courierMissing)
+            <x-message :title="__('setup.test.done')" />
+            <x-card :title="__('setup.test.courier_missing')">
+                <div class="flex flex-col gap-3">
+                    <x-button :href="route('setup', 3)">{{ __('setup.test.courier_link') }}</x-button>
+                    <x-button variant="quiet" :href="route('setup', 4)">{{ __('setup.test.other_link') }}</x-button>
+                </div>
+            </x-card>
         @else
-            <div>
-                <button wire:click="activate" class="btn-main">{{ __('setup.test.activate') }}</button>
-                @if ($store?->state()->value !== 'connected')
-                    <p class="text-soft mt-2 text-sm">{{ __('setup.test.store_missing') }}</p>
-                @endif
-            </div>
+            <x-message :title="__('setup.test.done')">@if ($store?->state()->value !== 'connected'){{ __('setup.test.store_missing') }}@endif</x-message>
+            <x-button wire:click="activate">{{ __('setup.test.activate') }}</x-button>
         @endif
-        <button wire:click="startTest" class="btn-second">{{ __('setup.test.restart') }}</button>
+        <x-button variant="second" wire:click="startTest">{{ __('setup.test.restart') }}</x-button>
     @endif
 @endif

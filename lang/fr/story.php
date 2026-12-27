@@ -1,0 +1,52 @@
+<?php
+
+// What an automation did for an order, for a seller who has never seen a program. One word for each result the engine writes.
+return [
+    'company' => 'le livreur',
+    'done' => [
+        'change_status' => 'La commande est passée à « :status ».',
+        'create_parcel' => 'Colis préparé chez :company.',
+        'alert_seller' => 'Vous avez été prévenu sur l’accueil.',
+    ],
+    'results' => [
+        'sent' => 'Message envoyé.',
+        'uncertain' => 'Nous ne savons pas si le message est arrivé. Il ne sera pas renvoyé, pour ne pas écrire deux fois.',
+        'uncertain_parcel' => ':company n’a pas répondu : nous ne savons pas si le colis existe.',
+        'duplicate' => 'Pas envoyé : le client a déjà reçu ce texte.',
+        'duplicate_parcel' => 'Rien à faire : cette commande a déjà un colis.',
+        'already_sent' => 'Pas renvoyé : ce message est déjà parti.',
+        'already_answered' => 'Pas envoyé : le client a déjà répondu.',
+        'limit' => 'Pas envoyé : ce client a déjà reçu 5 messages pour cette commande.',
+        'not_possible' => 'Rien à faire : la commande avait déjà avancé.',
+        'waiting' => 'Attente de :time.',
+        'quiet_hours' => 'Il était trop tard pour écrire au client : le message attend 9 h.',
+        'failed' => 'Pas réussi après plusieurs essais.',
+        'courier_rejected' => ':company refuse votre clé : le colis attend.',
+        'courier_missing' => 'Votre livreur n’est pas connecté : le colis attend.',
+        'city_unknown' => 'Le livreur ne reconnaît pas la ville : le colis attend.',
+        'asked_again' => 'Vous avez demandé de réessayer.',
+        'found' => 'Le colis existait déjà chez :company. Nous n’en avons pas créé un deuxième.',
+        'not_found' => 'Vérifié chez :company : le colis n’existait pas.',
+        'other' => 'Cette étape a été passée.',
+    ],
+    'now' => [
+        'running' => 'En cours…',
+        'waiting' => 'La suite est prévue le :time.',
+        'awaiting_answer' => 'Attend la réponse du client.',
+        'retrying' => 'Pas encore réussi. Nous réessayons tout seuls dans quelques minutes.',
+        'blocked' => 'Attend que vous régliez le problème. La suite partira toute seule.',
+        'failed' => 'Arrêtée : une étape n’a pas marché.',
+        'done' => 'Terminée.',
+    ],
+    'stopped' => [
+        'cancelled' => 'Arrêtée : la commande est annulée.',
+        'answered' => 'Arrêtée : le client a répondu, il n’y a plus à le relancer.',
+        'outdated' => 'Arrêtée : le colis a déjà avancé, le message aurait été faux.',
+        'limit' => 'Arrêtée : ce client a déjà reçu 5 messages pour cette commande.',
+        'not_confirmed' => 'Arrêtée : la commande n’était pas confirmée, donc aucun colis n’a été créé.',
+        'address_incomplete' => 'Arrêtée : l’adresse, le nom ou le téléphone est incomplet, donc aucun colis n’a été créé.',
+        'refused' => 'Arrêtée : le livreur a refusé ce colis.',
+        'uncertain' => 'Arrêtée : le colis existe peut-être déjà, et un deuxième vous coûterait de l’argent.',
+        'other' => 'Arrêtée.',
+    ],
+];

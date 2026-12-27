@@ -1,0 +1,14 @@
+# Which user can we be? "deploy" once the server is ready, the provider's user the first time.
+- name: Try to connect as deploy
+  delegate_to: localhost
+  become: false
+  ansible.builtin.command:
+    argv: "{{ ssh_as_deploy + ['true'] }}"
+  register: as_deploy
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Choose the user
+  ansible.builtin.set_fact:
+    ansible_user: "{{ 'deploy' if as_deploy.rc == 0 else first_user }}"

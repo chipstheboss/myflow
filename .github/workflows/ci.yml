@@ -16,8 +16,9 @@ concurrency:
 env:
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  SHELLCHECK_IMAGE: koalaman/shellcheck@sha256:c9a9cafadb136460fb5a362f6d111427486be1762adb3493d80a56a53c1cc00f
 
-# test, secrets and build start together. scan and browser follow build. publish waits for everything.
+# test, secrets, infra and build start together. scan and browser follow build. publish waits for everything, deploy for publish.
 jobs:
   test:
     name: Code style and tests
@@ -94,7 +95,7 @@ jobs:
           done
 
   browser:
-    name: Setup in a phone-sized browser
+    name: Browser tests
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -113,11 +114,16 @@ jobs:
         run: |
           php docker/make-env.php
           docker compose up --no-build --wait
-      - name: Follow the setup
+      - name: Follow the setup, check the design at three widths, create and test automations, follow two deliveries, then use the daily screens with 1,000 fake orders
         working-directory: tests/browser
         run: |
           npm ci
           node setup.mjs
+          node design.mjs
+          node automations.mjs
+          node testmode.mjs
+          node delivery.mjs
+          node tracking.mjs
       - name: Show the service logs
         if: failure()
         run: docker compose logs --tail 100
@@ -129,10 +135,24 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  infra:
+    name: Server files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ansible and shell scripts
+        run: |
+          docker build -t myflow-infra infra
+          docker run --rm -e ANSIBLE_INVENTORY=inventory.example.yml -v "$PWD/infra:/infra:ro" --entrypoint ansible-lint myflow-infra --offline preflight.yml setup.yml
+          docker run --rm -v "$PWD/infra:/mnt:ro" "$SHELLCHECK_IMAGE" files/deploy.sh files/ssh-rescue.sh entrypoint.sh rehearsal/run.sh
+
   publish:
     name: Publish the images
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, secrets, scan, browser]
+    needs: [test, secrets, scan, browser, infra]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -157,3 +177,38 @@ jobs:
               sleep 15
             done
           done
+
+  # Off until the repository variable DEPLOY_HOST exists: see docs/deploy.md.
+  deploy:
+    name: Deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # One at a time, and never stopped in the middle.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      packages: read
+    steps:
+      - name: Start this commit on the server, which returns to the previous one if it is not healthy
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          # This key can only run the deployment script. The token reads the images and ends with this job.
+          printf '%s %s\n' "$GITHUB_ACTOR" "$TOKEN" | ssh -i ~/.ssh/deploy -p "$PORT" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 \
+            "deploy@$HOST" "$GITHUB_SHA"
+      - name: Check from the internet
+        env:
+          DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
+        run: curl -fsS --retry 5 --retry-all-errors --max-time 10 "https://$DOMAIN/health" | grep -F "$GITHUB_SHA"

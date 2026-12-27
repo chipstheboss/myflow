@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
+use App\Livewire\ConnectCourier;
 use App\Livewire\Setup;
 use App\Models\Automation;
 use App\Models\Connection;
@@ -27,6 +28,11 @@ class SetupTest extends TestCase
         $this->actingAs($seller);
 
         return $seller;
+    }
+
+    private function connectCourier(): void
+    {
+        Livewire::test(ConnectCourier::class, ['setup' => true])->call('choose', 'demo_a')->set('access.key', self::KEY)->call('check')->assertRedirect(route('setup'));
     }
 
     private function at(int $step)
@@ -60,12 +66,14 @@ class SetupTest extends TestCase
         $this->seller(2);
         $this->get('/configuration/5')->assertRedirect(route('setup', 2));
         $this->get('/configuration/0')->assertRedirect(route('setup', 2));
+        $this->get('/configuration/3')->assertRedirect(route('setup', 2));
+        $this->assertSame(2, Seller::sole()->setup_step);
     }
 
     public function test_the_store_key_is_shown_once_and_stored_encrypted(): void
     {
         $this->seller();
-        $page = $this->at(2)->call('createStoreKey');
+        $page = $this->at(2);
         $key = $page->get('newKey');
 
         $this->assertSame(40, strlen($key));
@@ -78,7 +86,7 @@ class SetupTest extends TestCase
     public function test_waiting_too_long_explains_what_to_check(): void
     {
         $this->seller();
-        $page = $this->at(2)->call('createStoreKey')->call('checkStore')->assertSee(__('setup.store.waiting'));
+        $page = $this->at(2)->call('checkStore')->assertSee(__('setup.store.waiting'));
         $page->call('waitForStore')->assertSee(__('setup.store.waiting'));
         $this->travel(3)->minutes();
         $page->call('waitForStore')->assertSee(__('connections.problem.no_order.1'));
@@ -87,7 +95,7 @@ class SetupTest extends TestCase
     public function test_an_order_arriving_during_the_check_is_not_overwritten(): void
     {
         $this->seller();
-        $this->at(2)->call('createStoreKey');
+        $this->at(2);
         $readBefore = Connection::sole();
         Connection::sole()->succeeded();
 
@@ -105,35 +113,6 @@ class SetupTest extends TestCase
 
         $this->assertSame('connected', Connection::sole()->state()->value);
         $this->assertNull(Connection::sole()->check_started_at);
-    }
-
-    public function test_the_courier_key_is_encrypted_and_never_sent_back_or_logged(): void
-    {
-        $this->seller();
-        $logs = [];
-        Event::listen(MessageLogged::class, function ($event) use (&$logs) {
-            $logs[] = $event->message.json_encode($event->context);
-        });
-
-        $page = $this->at(3)->set(['courierKey' => self::KEY, 'courierId' => 'client-42'])->call('checkCourier');
-
-        $page->assertSet('courierKey', '')->assertDontSee(self::KEY)->assertDontSee('client-42')->assertSee('WXYZ')
-            ->assertSee(__('connections.state_courier.connected'))->assertSee(__('setup.courier.simulated'));
-        $this->get('/configuration/3')->assertDontSee(self::KEY);
-        $this->get('/')->assertDontSee(self::KEY);
-        $this->assertStringNotContainsString(self::KEY, DB::table('connections')->value('credentials'));
-        $this->assertStringNotContainsString(self::KEY, implode($logs));
-        $this->assertArrayNotHasKey('credentials', Connection::sole()->toArray());
-    }
-
-    public function test_courier_problems_say_how_to_fix_them_and_an_empty_key_keeps_the_old_one(): void
-    {
-        $this->seller();
-        $page = $this->at(3)->call('checkCourier')->assertHasErrors('courierKey');
-        $page->set('courierKey', 'REFUS')->call('checkCourier')->assertSee(__('connections.problem.rejected.1'));
-        $page->set('courierKey', 'PANNE')->call('checkCourier')->assertSee(__('connections.problem.unavailable.1'));
-        $page->call('checkCourier')->assertSee(__('connections.problem.unavailable.1'));
-        $this->assertSame('PANNE', Connection::sole()->credentials['key']);
     }
 
     public function test_a_database_error_does_not_log_the_saved_values(): void
@@ -155,16 +134,20 @@ class SetupTest extends TestCase
     public function test_the_advised_automation_is_preselected_tested_and_turned_on(): void
     {
         $seller = $this->seller(4);
-        $this->at(3)->set('courierKey', self::KEY)->call('checkCourier');
+        $this->connectCourier();
         $this->at(4)->assertSet('template', 'confirm_ship')->call('saveAutomation')->assertRedirect(route('setup', 5));
 
-        $page = $this->at(5)->call('activate')->assertNoRedirect();
-        $page->call('startTest')->assertSee(OrderStatus::AwaitingReply->label());
+        // The test has already started
+        $page = $this->at(5)->assertSee(OrderStatus::AwaitingReply->label());
         $page->call('activate')->assertNoRedirect();
-        $page->call('reply', true)->assertSee('TEST-')->assertSee(__('setup.test.done'));
+        $page->call('reply', true)->assertSee('TEST-')->assertSee(__('setup.test.done'))->assertDontSee('data-success', false);
         $this->assertFalse(Automation::sole()->active);
 
-        $page->call('activate')->assertRedirect(route('home'));
+        $page->call('activate')->assertRedirect(route('setup', 5));
+        $this->get('/configuration/5')->assertSeeInOrder([__('setup.success.heading'), __('automations.confirm_ship.name'), __('setup.success.store_missing')])
+            ->assertSee('data-success', false)->assertSee(__('pages.simulated'))->assertSee(__('setup.success.connect_store'));
+        Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x'], 'verified_at' => now()]);
+        $this->get('/configuration/5')->assertSee(__('setup.success.ready'))->assertDontSee(__('setup.success.connect_store'));
         $this->assertTrue(Automation::sole()->active);
         $this->assertNotNull($seller->fresh()->setup_completed_at);
         $this->assertTrue(Order::sole()->is_test);
@@ -174,33 +157,38 @@ class SetupTest extends TestCase
     {
         $this->seller();
         $this->at(4)->call('saveAutomation');
-        $this->at(5)->call('startTest')->call('reply', true)->assertSee(__('setup.test.courier_missing'))
-            ->call('activate')->assertNoRedirect();
+        $this->at(5)->call('reply', true)->assertSee(__('setup.test.courier_missing'))->call('activate')->assertNoRedirect();
         $this->assertFalse(Automation::sole()->active);
+
+        // Once connected, the seller comes straight back and does not test again.
+        Livewire::test(ConnectCourier::class, ['setup' => true])->call('choose', 'demo_a')->set('access.key', self::KEY)->call('check')->assertRedirect(route('setup'));
+        $this->get('/configuration')->assertSee(__('setup.courier.connected', ['name' => 'Livreur Démo A']))->assertSee(__('setup.courier.simulated'))->assertSee(__('setup.test.activate'));
+        $this->at(5)->call('activate')->assertRedirect(route('setup', 5));
+        $this->assertTrue(Automation::sole()->active);
     }
 
     public function test_the_other_cards_follow_their_own_rules(): void
     {
         $this->seller();
         $this->at(4)->set('template', 'confirm_remind')->call('saveAutomation');
-        $this->at(5)->call('startTest')->call('noReply')->assertSee(__('orders.step.reminder_sent'))
-            ->assertSee(OrderStatus::ToCall->label())->call('activate')->assertRedirect(route('home'));
+        $this->at(5)->call('noReply')->assertSee(__('orders.step.reminder_sent'))
+            ->assertSee(OrderStatus::ToCall->label())->call('activate')->assertRedirect(route('setup', 5));
 
-        // Another card replaces the first one and must be tested again.
+        // Another card must be tested first. Until then, the first one keeps working.
         $this->at(4)->set('template', 'confirm_only')->call('saveAutomation');
-        $this->assertFalse(Automation::sole()->active);
-        $this->at(5)->call('startTest')->assertDontSee(__('setup.test.silent'))->call('reply', false)
-            ->assertSee(OrderStatus::Cancelled->label())->call('activate')->assertRedirect(route('home'));
+        $this->assertSame(['confirm_remind'], Automation::where('active', true)->pluck('template')->all());
+        $this->at(5)->assertDontSee(__('setup.test.silent'))->call('reply', false)
+            ->assertSee(OrderStatus::Cancelled->label())->call('activate')->assertRedirect(route('setup', 5));
+        $this->assertSame(['confirm_only'], Automation::where('active', true)->pluck('template')->all());
         $this->at(4)->set('template', 'autre')->call('saveAutomation')->assertHasErrors('template');
     }
 
     public function test_another_sellers_data_stays_out_of_reach(): void
     {
         $this->seller();
-        $first = $this->at(2)->call('createStoreKey')->get('newKey');
+        $first = $this->at(2)->get('newKey');
         $address = route('store.orders', Connection::sole()->public_id);
         $this->at(4)->set('template', 'confirm_only')->call('saveAutomation');
-        $this->at(5)->call('startTest');
         $order = Order::sole();
 
         $this->seller();
@@ -211,7 +199,7 @@ class SetupTest extends TestCase
         $this->at(4)->call('saveAutomation');
         $this->at(5)->call('reply', true);
         $this->assertSame('awaiting_reply', DB::table('orders')->where('id', $order->id)->value('status'));
-        $this->at(3)->set('courierKey', self::KEY)->call('checkCourier');
+        $this->connectCourier();
         $this->assertSame(1, DB::table('connections')->where('seller_id', $order->seller_id)->count());
     }
 

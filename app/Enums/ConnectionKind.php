@@ -5,5 +5,6 @@ namespace App\Enums;
 enum ConnectionKind: string
 {
     case Ellectroma = 'ellectroma';
-    case OzonExpress = 'ozon_express';
+    /** Any delivery company. Which one is in the connection's "company". */
+    case Courier = 'courier';
 }

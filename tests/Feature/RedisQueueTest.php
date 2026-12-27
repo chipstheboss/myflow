@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Automation;
+use App\Automations\Templates;
 use App\Models\Order;
 use App\Models\Seller;
 use App\Services\OrderFlow;
@@ -21,17 +21,16 @@ class RedisQueueTest extends TestCase
         config(['queue.default' => 'redis']);
         Queue::connection('redis')->clear('default');
         $this->actingAs(Seller::factory()->create(['shop_name' => 'Boutique Essai'])->fresh());
-        $automation = Automation::create(['template' => 'confirm_only', 'rules' => config('myflow.automations.confirm_only')]);
+        $automation = Templates::for('confirm_only');
 
-        $order = app(OrderFlow::class)->receive((new SimulatedStore)->readOrder(), null);
-        $automation->update(['test_order_id' => $order->id]);
+        $order = app(OrderFlow::class)->startTest((new SimulatedStore)->readOrder(), $automation->version);
 
         $this->assertSame(1, Queue::connection('redis')->size());
         $this->assertSame('received', Order::sole()->status->value);
 
         // The worker has no logged-in seller.
         auth()->logout();
-        $this->artisan('queue:work', ['connection' => 'redis', '--stop-when-empty' => true])->assertSuccessful();
+        $this->artisan('queue:work', ['connection' => 'redis', '--stop-when-empty' => true, '--sleep' => 0])->assertSuccessful();
 
         $this->assertSame(0, Queue::connection('redis')->size());
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'awaiting_reply']);

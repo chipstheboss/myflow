@@ -2,6 +2,8 @@
 
 namespace App\Livewire;
 
+use App\Automations\Engine;
+use App\Automations\Templates;
 use App\Enums\ConnectionKind;
 use App\Enums\ConnectionState;
 use App\Enums\OrderStatus;
@@ -9,7 +11,6 @@ use App\Models\Automation;
 use App\Models\Connection;
 use App\Models\Order;
 use App\Models\Seller;
-use App\Services\Drivers;
 use App\Services\OrderFlow;
 use App\Stores\SimulatedStore;
 use Illuminate\Support\Facades\Auth;
@@ -20,7 +21,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-#[Layout('layouts.app')]
+#[Layout('components.layout')]
 class Setup extends Component
 {
     #[Locked]
@@ -36,10 +37,6 @@ class Setup extends Component
     #[Locked]
     public string $newKey = '';
 
-    public string $courierId = '';
-
-    public string $courierKey = '';
-
     public string $template = 'confirm_ship';
 
     public function mount(?int $step = null)
@@ -51,10 +48,18 @@ class Setup extends Component
             return $this->redirectRoute('setup', ['step' => $seller->setup_step]);
         }
 
+        // Deleted since
+        if ($this->step === 5 && $this->automation() === null) {
+            return $this->redirectRoute('setup', ['step' => 4]);
+        }
+
         $this->shopName = (string) $seller->shop_name;
         $this->shopCity = (string) $seller->shop_city;
         $this->shopPhone = (string) $seller->shop_phone;
         $this->template = $this->automation()->template ?? 'confirm_ship';
+        if ($this->step === 2) {
+            $this->firstStoreKey();
+        }
     }
 
     public function saveShop()
@@ -73,6 +78,14 @@ class Setup extends Component
         ]);
 
         return $this->goOn(2);
+    }
+
+    /** Ready when the seller arrives. Only the visit that creates the key can show it. */
+    private function firstStoreKey(): void
+    {
+        $key = Str::random(40);
+        $store = Connection::ofKind(ConnectionKind::Ellectroma) ?? Connection::createOrFirst(['kind' => ConnectionKind::Ellectroma], ['credentials' => ['key' => $key]]);
+        $this->newKey = $store->wasRecentlyCreated ? $key : '';
     }
 
     public function createStoreKey(): void
@@ -102,48 +115,21 @@ class Setup extends Component
         return $this->goOn(3);
     }
 
-    public function checkCourier(Drivers $drivers): void
+    public function saveAutomation(OrderFlow $flow, SimulatedStore $store)
     {
-        $saved = $this->connection(ConnectionKind::OzonExpress);
-        $this->courierKey = trim($this->courierKey);
-        $this->validate([
-            'courierKey' => [$saved ? 'nullable' : 'required', 'string', 'max:255'],
-            'courierId' => ['nullable', 'string', 'max:100'],
-        ]);
+        $this->validate(['template' => ['required', Rule::in(Templates::SETUP)]]);
 
-        $credentials = [
-            'key' => $this->courierKey !== '' ? $this->courierKey : $saved->credentials['key'],
-            'customer_id' => trim($this->courierId) ?: ($saved->credentials['customer_id'] ?? null),
-        ];
-        // Emptied now, so the page never receives it back.
-        $this->reset('courierKey', 'courierId');
-
-        $connection = Connection::updateOrCreate(
-            ['kind' => ConnectionKind::OzonExpress],
-            ['credentials' => $credentials, 'verified_at' => null, 'problem' => null],
-        );
-
-        $courier = $drivers->courier();
-        $problem = $courier->check($credentials);
-        $problem === null ? $connection->succeeded($courier->isSimulated()) : $connection->failed($problem);
-    }
-
-    public function leaveCourier()
-    {
-        return $this->goOn(4);
-    }
-
-    public function saveAutomation()
-    {
-        $this->validate(['template' => ['required', Rule::in(array_keys(config('myflow.automations')))]]);
-
-        $current = $this->automation();
-        if ($current?->template !== $this->template) {
-            DB::transaction(function () use ($current) {
-                // One first automation: choosing another card replaces it, and it must be tested again.
-                $current?->delete();
-                Automation::create(['template' => $this->template, 'rules' => config("myflow.automations.{$this->template}")]);
+        if ($this->automation()?->template !== $this->template) {
+            DB::transaction(function () {
+                Automation::whereNotNull('chosen_at')->update(['chosen_at' => null]);
+                // Another card must be tested again. The one already on keeps working until then.
+                Templates::for($this->template)->update(['chosen_at' => now(), 'test_order_id' => null]);
             });
+        }
+
+        // The test starts at once: nothing else can be done on the next step.
+        if ($this->automation()->test_order_id === null) {
+            $this->startTest($flow, $store);
         }
 
         return $this->goOn(5);
@@ -157,7 +143,7 @@ class Setup extends Component
         }
 
         DB::transaction(function () use ($automation, $flow, $store) {
-            $order = $flow->receive($store->readOrder(), null);
+            $order = $flow->startTest($store->readOrder(), $automation->version);
             $automation->update(['test_order_id' => $order->id]);
         });
     }
@@ -169,10 +155,10 @@ class Setup extends Component
         }
     }
 
-    public function noReply(OrderFlow $flow): void
+    public function noReply(Engine $engine): void
     {
         if ($order = $this->automation()?->testOrder) {
-            $flow->announce($order, 'no_reply');
+            $engine->skipWaits($order, all: true);
         }
     }
 
@@ -183,11 +169,10 @@ class Setup extends Component
             return null;
         }
 
-        $automation->update(['active' => true]);
+        Templates::activate($automation);
         $this->seller()->update(['setup_completed_at' => $this->seller()->setup_completed_at ?? now()]);
-        session()->flash('success', __('setup.test.activated'));
 
-        return $this->redirectRoute('home');
+        return $this->redirectRoute('setup', ['step' => 5]);
     }
 
     public function render()
@@ -196,7 +181,8 @@ class Setup extends Component
         $order = $this->step === 5 ? $automation?->testOrder?->load('steps') : null;
 
         $store = $this->connection(ConnectionKind::Ellectroma);
-        $courier = $this->connection(ConnectionKind::OzonExpress);
+        $usable = Connection::usableCouriers();
+        $finished = $this->testFinished($automation);
 
         return view('livewire.setup', [
             'reached' => $this->seller()->setup_step,
@@ -204,15 +190,17 @@ class Setup extends Component
             'done' => array_keys(array_filter([
                 1 => $this->seller()->shop_name !== null,
                 2 => $store?->state() === ConnectionState::Connected,
-                3 => $courier?->state() === ConnectionState::Connected,
+                3 => $usable !== [],
                 4 => $automation !== null,
                 5 => (bool) $automation?->active,
             ])),
             'store' => $store,
-            'courier' => $courier,
+            'courier' => $usable[(string) $this->seller()->courier] ?? null,
+            'courierReady' => Connection::courierReady(),
             'automation' => $automation,
             'order' => $order,
-            'finished' => $this->testFinished($automation),
+            'finished' => $finished,
+            'success' => $finished && $automation->active,
             'courierMissing' => $this->courierMissing($automation),
             'lastOrder' => $this->step === 2 ? Order::whereNotNull('connection_id')->latest('id')->first() : null,
         ])->title(__('setup.title'));
@@ -237,21 +225,21 @@ class Setup extends Component
 
     private function automation(): ?Automation
     {
-        return Automation::with('testOrder')->oldest('id')->first();
+        return Automation::with(['testOrder', 'version'])->whereNotNull('chosen_at')->first();
     }
 
     private function testFinished(?Automation $automation): bool
     {
         return match ($automation?->testOrder?->status) {
             OrderStatus::Cancelled, OrderStatus::ToCall, OrderStatus::ParcelCreated => true,
-            OrderStatus::Confirmed => $automation->actionsFor('confirmed') === [],
+            OrderStatus::Confirmed => ! $automation->definition()->has('create_parcel'),
             default => false,
         };
     }
 
     private function courierMissing(?Automation $automation): bool
     {
-        return $automation?->needsCourier()
-            && $this->connection(ConnectionKind::OzonExpress)?->state() !== ConnectionState::Connected;
+        return $automation?->definition()->has('create_parcel')
+            && ! Connection::courierReady();
     }
 }

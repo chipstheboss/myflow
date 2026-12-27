@@ -8,6 +8,7 @@
 /storage/*.key
 /old-node-files
 .env
+/infra/inventory.yml
 .env.*
 !.env.example
 *.log

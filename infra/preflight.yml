@@ -1,0 +1,65 @@
+# Looks at the server and changes nothing.
+- name: Look at the server
+  hosts: vps
+  gather_facts: false
+  tasks:
+    - name: Find the user
+      ansible.builtin.import_tasks: tasks-connect.yml
+
+    - name: Read the system
+      ansible.builtin.setup:
+
+    - name: Read what is already there
+      become: true
+      ansible.builtin.shell: |
+        echo "Docker: $(command -v docker >/dev/null && docker --version || echo none)"
+        echo "Docker packages: $(dpkg-query -W -f='${Package} ' docker.io podman-docker docker-compose 'docker-ce' 2>/dev/null || true)"
+        echo "Running containers: $(docker ps --format '{{ '{{' }}.Names{{ '}}' }}' 2>/dev/null | tr '\n' ' ')"
+        echo "docker/daemon.json: $([ -f /etc/docker/daemon.json ] && echo 'exists, it would be replaced and a copy kept' || echo none)"
+        echo "Firewall: $(ufw status 2>/dev/null | head -1 || echo 'not installed')"
+        echo "Firewall rules: $(ufw show added 2>/dev/null | tail -n +2 | tr '\n' ';')"
+        echo "Open ports:"; ss -Hltnu | awk '{print "  " $1, $5}' | sort -u
+        echo "SSH now:"; sshd -T 2>/dev/null | grep -E '^(port|permitrootlogin|passwordauthentication|allowusers|allowgroups|denyusers) ' | sed 's/^/  /'
+        echo "People who can connect: $(awk -F: '$7 !~ /nologin|false|sync/ {print $1}' /etc/passwd | tr '\n' ' ')"
+        echo "MyFlow: $([ -d /opt/myflow ] && echo "installed, running $(cat /opt/myflow/current 2>/dev/null)" || echo 'not installed')"
+      register: seen
+      tags: skip_ansible_lint # only prints
+      changed_when: false
+
+    - name: Ask the DNS
+      delegate_to: localhost
+      become: false
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import socket, sys
+            for name, kind in (("A", socket.AF_INET), ("AAAA", socket.AF_INET6)):
+                try: found = sorted({a[4][0] for a in socket.getaddrinfo(sys.argv[1], 443, kind)})
+                except OSError: found = []
+                print(name, " ".join(found) or "none")
+          - "{{ domain }}"
+      register: dns
+      changed_when: false
+
+    - name: What was found
+      vars:
+        root_disk: "{{ ansible_facts.mounts | selectattr('mount', 'equalto', '/') | first | default({'size_available': 0}) }}"
+      ansible.builtin.debug:
+        msg:
+          - "Connected as {{ ansible_user }}"
+          - "{{ ansible_facts.distribution }} {{ ansible_facts.distribution_version }}, {{ ansible_facts.architecture }}"
+          - "{{ ansible_facts.memtotal_mb }} MB of memory"
+          - "{{ root_disk.size_available // 1000000000 }} GB free"
+          - "{{ domain }}: {{ dns.stdout_lines | join(', ') }}. The A address must be {{ ansible_host }}, and AAAA must be none."
+          - "{{ seen.stdout_lines }}"
+
+    - name: What would stop the installation
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.distribution_version is version('22.04', '>=')
+          - ansible_facts.architecture == 'x86_64'
+          - ansible_facts.memtotal_mb >= 1700
+        fail_msg: "MyFlow needs Ubuntu 22.04 or later on x86_64, with 2 GB of memory."

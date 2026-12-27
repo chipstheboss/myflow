@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'failed' => 'Adresse e-mail ou mot de passe incorrect.',
-    'throttle' => 'Trop d’essais. Attendez une minute, puis réessayez.',
+    'failed' => 'L’adresse ou le mot de passe est incorrect. Vérifiez les deux, puis réessayez.',
+    'throttle' => 'Il y a eu trop d’essais. Attendez une minute, puis réessayez.',
     'name' => 'Votre nom',
     'email' => 'Adresse e-mail',
     'password' => 'Mot de passe',

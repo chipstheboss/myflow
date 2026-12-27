@@ -1,63 +1,92 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/onest';
 
+/*
+ * The whole look of the app is decided here. Tailwind's own colors, text sizes and
+ * corners are removed, so a screen can only use these values.
+ */
 @theme {
-    --font-sans: 'Onest Variable', system-ui, sans-serif;
+    --color-*: initial;
+    --text-*: initial;
+    --radius-*: initial;
+    --shadow-*: initial;
+
+    /* Text and surfaces */
     --color-ink: #1b2140;
-    --color-soft: #5a6180;
+    --color-soft: #555c78;
     --color-line: #d9dcea;
+    --color-edge: #7d849f; /* borders of fields: must be visible */
     --color-page: #f3f4fa;
     --color-card: #ffffff;
+    --color-white: #ffffff;
+    /* Majorelle blue: actions and the route already travelled */
     --color-brand: #3434b8;
     --color-brand-dark: #26268f;
     --color-brand-pale: #e7e8fb;
+    /* Sun: where the parcel is now */
     --color-sun: #f4b52e;
+    --color-sun-pale: #fdf0cf;
+    --color-sun-dark: #6b4700;
+    /* Good and bad news */
     --color-ok: #14693f;
     --color-ok-pale: #e0f3e8;
     --color-bad: #a32a1b;
+    --color-bad-dark: #7f1f13;
     --color-bad-pale: #fce9e5;
+
+    --font-sans: 'Onest Variable', system-ui, sans-serif;
+
+    --text-tiny: 0.75rem; /* phone navigation, and the stops of an order in a list */
+    --text-tiny--line-height: 1rem;
+    --text-small: 0.875rem;
+    --text-small--line-height: 1.25rem;
+    --text-body: 1rem; /* never smaller in a field: iPhones would zoom in */
+    --text-body--line-height: 1.5rem;
+    --text-lead: 1.125rem;
+    --text-lead--line-height: 1.625rem;
+    --text-title: 1.5rem;
+    --text-title--line-height: 1.875rem;
+    --text-display: 2rem;
+    --text-display--line-height: 2.375rem;
+
+    --spacing: 0.25rem;
+    --spacing-touch: 3rem; /* the smallest height of anything to press */
+    --spacing-card: 1.25rem;
+    --spacing-section: 1.5rem;
+    --spacing-bar: 4.5rem; /* bottom navigation */
+    --spacing-side: 15rem; /* side navigation */
+
+    --radius-small: 0.375rem;
+    --radius-control: 0.75rem;
+    --radius-card: 1.25rem;
+
+    --shadow-sm: 0 1px 3px rgb(27 33 64 / 0.2); /* the chosen tab */
+    --shadow-window: 0 1.5rem 4rem rgb(27 33 64 / 0.25);
+
+    --animate-travel: travel 1.6s ease-in-out infinite;
+
+    @keyframes travel {
+        from { left: 0; }
+        to { left: calc(100% - 0.75rem); }
+    }
 }
 
 @layer base {
     body {
-        @apply bg-page text-ink font-sans antialiased;
-    }
-    h1 {
-        @apply text-2xl leading-tight font-bold tracking-tight text-balance;
-    }
-    h2 {
-        @apply text-lg font-semibold;
+        @apply bg-page text-ink text-body font-sans antialiased;
     }
     :focus-visible {
-        @apply outline-brand outline-2 outline-offset-2;
+        @apply outline-brand outline-3 outline-offset-2;
     }
-}
-
-@utility btn {
-    @apply inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl px-5 py-3 text-center font-semibold disabled:cursor-wait disabled:opacity-60;
-}
-
-@utility btn-main {
-    @apply btn bg-brand hover:bg-brand-dark text-white;
-}
-
-@utility btn-second {
-    @apply btn border-brand text-brand bg-card hover:bg-brand-pale border;
-}
-
-@utility btn-link {
-    @apply text-brand inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4;
-}
-
-/* 16px text, so iPhones do not zoom in. */
-@utility input {
-    @apply border-line bg-card min-h-12 w-full rounded-xl border px-4 text-base;
-}
-
-@utility card {
-    @apply bg-card border-line rounded-2xl border p-4;
+    h1, h2, h3 {
+        @apply text-balance;
+    }
 }
 
 [x-cloak] {
     display: none;
+}
+
+dialog::backdrop {
+    background: rgb(27 33 64 / 0.55);
 }
