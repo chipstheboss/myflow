@@ -6,6 +6,7 @@ use App\Couriers\Couriers;
 use App\Exceptions\RateLimited;
 use App\Exceptions\WrongAccess;
 use App\Models\Parcel;
+use App\Services\Incidents;
 use App\Services\ParcelTracker;
 use App\Support\Tenant;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -27,7 +28,7 @@ class AskParcel implements ShouldQueue
     public function handle(Tenant $tenant, Couriers $couriers, ParcelTracker $tracker): void
     {
         $tenant->run($this->sellerId, function () use ($couriers, $tracker) {
-            $parcel = Parcel::with('connection')->findOrFail($this->parcelId);
+            $parcel = Parcel::with(['connection', 'order'])->findOrFail($this->parcelId);
             $connection = $parcel->connection;
             // The rule may have changed since the job was queued.
             if ($parcel->status !== 'created' || ! $connection?->usable() || $connection->paused_until?->isFuture()) {
@@ -46,9 +47,11 @@ class AskParcel implements ShouldQueue
                 return;
             } catch (Throwable $e) {
                 Log::warning('No parcel status', ['parcel' => $parcel->id, 'error' => $e::class]);
+                Incidents::noNews($parcel);
 
                 return;
             }
+            Incidents::solved("parcel_news:{$parcel->id}");
             $tracker->apply($parcel->id, $news);
         });
     }

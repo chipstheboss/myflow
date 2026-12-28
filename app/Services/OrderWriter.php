@@ -36,6 +36,9 @@ class OrderWriter
         }
 
         $order->save();
+        if ($status === OrderStatus::Cancelled) {
+            Incidents::orderCancelled($order);
+        }
         if ($tellStore) {
             $this->outbox->changed($order);
         }

@@ -50,7 +50,7 @@ class Draft
 
         return ['id' => Str::lower(Str::random(8)), 'do' => $do] + match ($do) {
             'send_message' => ['text' => $text(...Starters::keys($do, $event))],
-            'ask' => ['text' => $text(...Starters::keys($do, $event)), 'yes' => __('messages.yes'), 'no' => __('messages.no'), 'wait_for_answer' => true],
+            'ask' => ['text' => $text(...Starters::keys($do, $event)), 'yes' => __('messages.yes'), 'no' => __('messages.no'), 'change' => __('messages.change'), 'wait_for_answer' => true],
             'wait' => ['minutes' => 120],
             'change_status' => ['to' => $event === OrderEventType::CustomerConfirmed ? 'cancelled' : 'to_call'],
             'create_parcel' => [],

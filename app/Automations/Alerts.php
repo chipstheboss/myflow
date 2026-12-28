@@ -8,11 +8,14 @@ use App\Models\Order;
 
 class Alerts
 {
-    /** The same alert appears once per order. */
-    public static function raise(Order $order, string $key, string $text): void
+    /** Why a message waits. They disappear when it can leave. */
+    public const MESSAGE = ['whatsapp_missing', 'whatsapp_rejected', 'template_waiting', 'template_refused'];
+
+    /** The same alert appears once per order. @return bool whether it is new */
+    public static function raise(Order $order, string $key, string $text): bool
     {
         // The guided setup shows its own test: only its alerts stay out of the home page.
-        Alert::createOrFirst(['order_id' => $order->id, 'key' => $key], ['text' => $text, 'is_test' => $order->connection_id === null]);
+        return Alert::createOrFirst(['order_id' => $order->id, 'key' => $key], ['text' => $text, 'is_test' => $order->connection_id === null])->wasRecentlyCreated;
     }
 
     /** @param array<string, string> $words */
@@ -39,9 +42,9 @@ class Alerts
     public static function handledBySeller(Order $order): void
     {
         Alert::where('order_id', $order->id)->whereNull('done_at')
-            ->where(fn ($query) => $query->where('key', 'like', 'text:%')->orWhereIn('key', array_map(
+            ->where(fn ($query) => $query->where('key', 'like', 'text:%')->orWhere('key', 'like', 'wrote:%')->orWhereIn('key', array_map(
                 fn ($problem) => "problem:$problem",
-                $order->status === OrderStatus::Cancelled ? ['call_asked', 'phone_unclear', 'city_unclear', 'other_currency', 'store_change_late', 'store_cancel_late', 'not_confirmed', 'address_incomplete', 'city_unknown', 'courier_missing', 'courier_rejected', 'message_failed'] : ['call_asked'],
+                $order->status === OrderStatus::Cancelled ? [...self::MESSAGE, 'call_asked', 'change_asked', 'message_undelivered', 'phone_unclear', 'city_unclear', 'other_currency', 'store_change_late', 'store_cancel_late', 'not_confirmed', 'address_incomplete', 'city_unknown', 'courier_missing', 'courier_rejected', 'message_failed'] : ['call_asked', 'change_asked', 'message_undelivered'],
             )))->update(['done_at' => now()]);
     }
 

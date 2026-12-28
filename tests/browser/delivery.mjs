@@ -38,6 +38,7 @@ try {
     await page.getByLabel('Adresse e-mail').fill(`livraison-${Date.now()}@example.com`);
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
     await tap('Créer mon compte');
+    await page.getByRole('link', { name: 'Commencer' }).click();
     await page.getByLabel('Nom de la boutique').fill('Boutique Essai');
     await page.getByLabel('Ville').fill('Rabat');
     await page.getByLabel('Téléphone').fill('06 00 00 00 00');

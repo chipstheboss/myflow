@@ -31,6 +31,7 @@ async function scenario(width, options) {
     await page.getByLabel('Adresse e-mail').fill(`boutiques-${width}-${Date.now()}@example.com`);
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
     await page.getByLabel('Mot de passe').press('Enter');
+    await page.getByRole('link', { name: 'Commencer' }).click();
     await page.getByLabel('Nom de la boutique').fill('Boutique Essai');
     await page.getByLabel('Ville').fill('Rabat');
     await page.getByLabel('Téléphone').fill('06 00 00 00 00');

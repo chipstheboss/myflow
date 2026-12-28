@@ -109,6 +109,13 @@ class Setup extends Component
         }
     }
 
+    public function askChange(OrderFlow $flow): void
+    {
+        if ($order = $this->automation()?->testOrder) {
+            $flow->customerAskedForChange($order);
+        }
+    }
+
     public function noReply(Engine $engine): void
     {
         if ($order = $this->automation()?->testOrder) {
@@ -150,6 +157,7 @@ class Setup extends Component
             ])),
             'store' => $store,
             'courier' => $usable[(string) $this->seller()->courier] ?? null,
+            'whatsapp' => Connection::whatsapp(),
             'courierReady' => Connection::courierReady(),
             'automation' => $automation,
             'order' => $order,

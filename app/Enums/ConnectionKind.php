@@ -7,4 +7,5 @@ enum ConnectionKind: string
 {
     case Store = 'store';
     case Courier = 'courier';
+    case Whatsapp = 'whatsapp';
 }

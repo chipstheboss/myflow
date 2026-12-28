@@ -37,6 +37,7 @@ return [
         'offline' => 'Votre téléphone n’arrive pas à nous joindre. Vérifiez votre connexion internet, puis recommencez.',
     ],
     'page_error' => [
+        403 => ['Cette page n’est pas pour vous', 'Elle est réservée à l’équipe de MyFlow. Revenez à l’accueil pour retrouver vos commandes.'],
         404 => ['Cette page n’existe pas', 'L’adresse a peut-être changé. Revenez à l’accueil pour retrouver vos commandes.'],
         419 => ['Cette page n’est plus à jour', 'Vous êtes resté longtemps sans rien faire. Revenez à l’accueil, puis recommencez.'],
         429 => ['Trop de demandes à la suite', 'Attendez une minute, puis revenez à l’accueil.'],

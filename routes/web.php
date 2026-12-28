@@ -4,11 +4,13 @@ use App\Http\Controllers\DemoController;
 use App\Http\Controllers\PageController;
 use App\Http\Middleware\DemoOnly;
 use App\Http\Middleware\NotBlocked;
+use App\Http\Middleware\RefuseSellers;
 use App\Livewire\Admin;
 use App\Livewire\AutomationEditor;
 use App\Livewire\Automations;
 use App\Livewire\ConnectCourier;
 use App\Livewire\ConnectStore;
+use App\Livewire\ConnectWhatsapp;
 use App\Livewire\CourierChoice;
 use App\Livewire\CourierCities;
 use App\Livewire\ImportOrders;
@@ -47,6 +49,7 @@ Route::middleware(['auth:web', NotBlocked::class])->group(function () {
     Route::get('/reglages/boutiques/{store}/fichier', ImportOrders::class)->whereNumber('store')->name('stores.file');
     Route::get('/reglages/livreurs', CourierChoice::class)->name('settings.couriers');
     Route::get('/reglages/livreurs/connecter', ConnectCourier::class)->name('settings.connect');
+    Route::get('/reglages/whatsapp', ConnectWhatsapp::class)->name('settings.whatsapp');
     Route::get('/reglages/villes', CourierCities::class)->name('settings.cities');
     // For fake orders only. Off in production unless DEMO_PAGE says otherwise.
     Route::middleware(DemoOnly::class)->prefix('demonstration')->controller(DemoController::class)->group(function () {
@@ -68,8 +71,10 @@ Route::middleware(['auth:web', NotBlocked::class])->group(function () {
 // The admin has another login and another table: a seller's account never opens these pages.
 Route::prefix('administration')->name('admin.')->group(function () {
     Route::get('/connexion', Admin\Login::class)->middleware('guest:admin')->name('login');
-    Route::middleware('auth:admin')->group(function () {
+    Route::middleware([RefuseSellers::class, 'auth:admin'])->group(function () {
         Route::get('/', Admin\Clients::class)->name('clients');
+        Route::get('/clients/{client}', Admin\Client::class)->where('client', '[0-9]{1,18}')->name('client');
+        Route::get('/erreurs', Admin\Errors::class)->name('errors');
         Route::post('/deconnexion', function (Request $request) {
             Auth::guard('admin')->logout();
             $request->session()->invalidate();

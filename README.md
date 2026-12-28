@@ -21,7 +21,7 @@ A seller can create an account, follow the guided setup, test an automation with
 - [x] Orders from any store: signed requests, a CSV file, by hand and a simulated shop, statuses sent back, several stores for each seller
 - [ ] Ellectroma connection
 - [ ] Production on a VPS: HTTPS, deployment, backup, rollback, monitoring
-- [ ] Real WhatsApp messages
+- [ ] Real WhatsApp messages: built from the documentation, never tried with a real account
 - [ ] Real Ozon Express parcels
 
 A box is ticked only after the part has been tested. Anything still simulated will be labelled here.

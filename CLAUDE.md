@@ -6,7 +6,7 @@ Read `docs/architecture.md` before changing services, jobs or connections, and `
 
 ## Stack
 
-Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker Compose (`web`, `app`, `worker`, `scheduler`, `db`, `redis`). Production is one Linux VPS. Run PHP and Composer in Docker, not on the PC.
+Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker Compose (`web`, `app`, `worker`, `scheduler`, `redis`, and a local `db`). The database is at Supabase. Production is one Linux VPS with its own Supabase project. Run PHP and Composer in Docker, not on the PC.
 
 ## Scope
 
@@ -31,7 +31,7 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 - `App\Support\Tenant` gives the current seller. Without one, seller-owned models find nothing. Jobs and store requests use `Tenant::run`.
 - Only `OrderFlow` and `Automations\Engine` change an order's status, through `OrderWriter`. Only `OrderFlow` creates orders. `Drivers` (messages) and `Couriers::choose` (parcels) keep test orders away from real services.
 - Change a connection's state with its own methods, which write directly to the database: an order and a check can arrive together.
-- Clients are `Seller` (guard `web`), admins are `Admin` (guard `admin`, made only by `admin:create`). Never add a role to the sign-up. Only `Livewire\Admin\Clients` reads several sellers, and it never shows a customer's details.
+- Clients are `Seller` (guard `web`), admins are `Admin` (guard `admin`, made only by `admin:create`). Never add a role to the sign-up. Only `Livewire\Admin` reads several sellers. It shows a customer's name and city on the client's page, never their phone, address or messages. A seller gets a 403 there (`RefuseSellers`).
 - In the engine, lock the order, then the run. Never call an outside service inside a transaction. A service throws `NotDelivered` only when it surely did nothing: any other error is never retried.
 - A delivery company is one class and one line in `config/couriers.php`: follow `docs/add-a-courier.md`. Nothing else may name a company. Only `ParcelTracker` changes where a parcel is. Never move an order to another company.
 - A type of store is one class, one line in `config/stores.php` and its words in `lang/fr/stores`: follow `docs/add-a-store.md`. What a store sends goes through `StoreInbox`, and what it is told through `StoreOutbox`. An order is its connection and `external_id`, never its number. An unclear phone or city is never guessed.
@@ -41,6 +41,7 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 - Dates and figures: `OrderWriter` writes the date of each stop. `Reports\Journey` draws every journey from the status and these dates only, never from a company's words. `Reports\Figures` counts, always without test orders, and shows nothing under 5. A new figure is recounted in plain PHP in `DashboardTest`.
 - Trying again goes through `Engine::retry` only. A parcel that may exist is looked for first (`CourierFeature::Find`), or the seller confirms it is not there. A message that may have arrived is never sent again.
 - A new alert goes in a group of `Reports\ToDo`. A new step result or reason to stop also needs its words in `lang/fr/story.php`.
+- What the admin sees in "Erreurs" is written by `Services\Incidents` where the failure happens, and closed there when it is solved. It holds a type and a reason, never details. A new failure needs its words in `lang/fr/admin.php` (`errors.reasons`). The admin tries again through `IncidentRetry` only, and each action is kept in `AdminAction`.
 - A new word for messages needs its replacement in `messages.missing`, `messages.missing_for_seller` and `darija.missing`. Darija texts stay marked "À relire" until a native speaker has corrected them.
 - Secrets go in `Connection::credentials` (encrypted). Empty the form field right after reading it, and show a saved value only with `masked()`. Never delete a connection: `disconnect()` keeps the history of its parcels. Before using a key, check `usable()` or `hasAccess()`.
 - The setup's shortest path is 10 presses, counted by `setup.mjs`. Do not add one without a reason.
@@ -53,7 +54,7 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 Copy-paste commands are in `README.md`. All of them must pass before a change is finished:
 
 - `compose.test.yaml` for `php artisan test` (PostgreSQL and Redis) and `vendor/bin/pint --test`
-- In `tests/browser`: `node setup.mjs` (complete setup on a phone), `node delivery.mjs` (a delivery with each simulated company), `node automations.mjs` (create and edit automations, on a phone and with the keyboard only), `node testmode.mjs` (message editor and test mode), `node tracking.mjs` (Suivi, order page and Accueil with 1,000 fake orders, and a parcel found again), `node stores.mjs` (every way to bring orders, a correction, one store's automation), `node admin.mjs` (the admin's pages and a blocked client) and `node design.mjs` (components and menu pages at 375, 768 and 1280 px, accessibility, keyboard). Look at the screenshots after a visual change.
+- In `tests/browser`: `node setup.mjs` (complete setup on a phone), `node delivery.mjs` (a delivery with each simulated company), `node automations.mjs` (create and edit automations, on a phone and with the keyboard only), `node testmode.mjs` (message editor and test mode), `node tracking.mjs` (Suivi, order page and Accueil with 1,000 fake orders, and a parcel found again), `node stores.mjs` (every way to bring orders, a correction, one store's automation), `node admin.mjs` (the admin's pages, the errors, a refused and a blocked client) and `node design.mjs` (components and menu pages at 375, 768 and 1280 px, accessibility, keyboard). Look at the screenshots after a visual change.
 
 The images contain the code, so rebuild them after every change.
 

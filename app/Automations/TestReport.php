@@ -150,7 +150,7 @@ class TestReport
                 },
                 $title, $text,
                 $step['do'] === 'alert_seller' ? $this->alertText($step, $alerts) : $messages[$i] ?? null,
-                isset($messages[$i]) && $step['do'] === 'ask' ? array_values(array_intersect_key($step, ['yes' => 1, 'no' => 1, 'call' => 1])) : [],
+                isset($messages[$i]) && $step['do'] === 'ask' ? array_values(Definition::buttons($step)) : [],
                 $answer,
             );
         }, $steps, array_keys($steps));
@@ -168,9 +168,9 @@ class TestReport
     private function answer(array $step): ?string
     {
         $type = $this->order->steps->where('source', 'customer')->last()?->type;
-        $button = ['confirmed' => $step['yes'], 'cancelled' => $step['no'], 'call_asked' => $step['call'] ?? null][$type] ?? null;
+        $button = ['confirmed' => $step['yes'], 'cancelled' => $step['no'], 'call_asked' => $step['call'] ?? null, 'change_asked' => $step['change'] ?? null][$type] ?? null;
 
-        return $button === null ? null : __('test.answer', ['answer' => $button]).($type === 'call_asked' ? ' '.__('test.answer_call') : '');
+        return $button === null ? null : __('test.answer', ['answer' => $button]).(in_array($type, ['call_asked', 'change_asked'], true) ? ' '.__('test.answer_call') : '');
     }
 
     /** @return array<string, string> as written in the last question, or our own words when the automation asks nothing */
@@ -178,9 +178,9 @@ class TestReport
     {
         $asked = collect($this->definition->steps())->take($this->run?->position ?? 0)->where('do', 'ask')->last()
             ?? ['yes' => __('messages.yes'), 'no' => __('messages.no')];
-        $buttons = array_intersect_key($asked, ['yes' => 1, 'no' => 1, 'call' => 1]);
+        $buttons = Definition::buttons($asked);
 
-        return $this->order->callback_at === null ? $buttons : array_diff_key($buttons, ['call' => 1]);
+        return $this->order->callback_at === null ? $buttons : array_diff_key($buttons, ['call' => 1, 'change' => 1]);
     }
 
     private function say(string $group, ?string $key): string

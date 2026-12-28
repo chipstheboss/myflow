@@ -1,10 +1,6 @@
 <div class="gap-section flex flex-col">
-    <div class="flex flex-wrap items-start justify-between gap-x-6">
-        <x-heading :title="__('admin.clients.title')" :intro="__('admin.clients.intro')" />
-        <form method="POST" action="{{ route('admin.logout') }}">@csrf
-            <x-button variant="quiet" type="submit">{{ __('auth.logout') }}</x-button>
-        </form>
-    </div>
+    <x-admin-nav />
+    <x-heading :title="__('admin.clients.title')" :intro="__('admin.clients.intro')" />
 
     <x-card>
         <x-input name="q" type="search" wire:model.live.debounce.300ms="q" :label="__('admin.clients.search')" autocomplete="off" />
@@ -16,14 +12,8 @@
         @foreach ($clients as $client)
             <li wire:key="client-{{ $client->id }}" class="bg-card border-line rounded-card p-card border">
                 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                    <h2 class="text-lead min-w-0 font-semibold wrap-anywhere">{{ $client->shop_name ?: __('admin.clients.no_shop') }}</h2>
-                    @if ($client->blocked_at)
-                        <x-badge tone="bad" icon="cross">{{ __('admin.clients.blocked') }}</x-badge>
-                    @elseif ($client->setup_completed_at)
-                        <x-badge tone="ok" icon="check">{{ __('admin.clients.ready') }}</x-badge>
-                    @else
-                        <x-badge tone="wait" icon="clock">{{ __('admin.clients.step', ['step' => $client->setup_step, 'last' => App\Models\Seller::LAST_STEP]) }}</x-badge>
-                    @endif
+                    <h2 class="text-lead min-w-0 font-semibold wrap-anywhere"><a href="{{ route('admin.client', $client->id) }}" class="text-brand min-h-touch inline-flex min-w-12 items-center underline underline-offset-4">{{ $client->shop_name ?: __('admin.clients.no_shop') }}</a></h2>
+                    <x-client-status :status="App\Reports\ClientStatus::of($client)" />
                 </div>
                 <p class="mt-1 wrap-anywhere">{{ $client->name }}@if ($client->shop_city), {{ $client->shop_city }}@endif</p>
                 <p class="text-soft text-small wrap-anywhere">{{ $client->email }}</p>

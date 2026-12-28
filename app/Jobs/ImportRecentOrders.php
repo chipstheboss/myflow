@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\StoreFeature;
 use App\Models\Connection;
+use App\Services\Incidents;
 use App\Services\OrderFlow;
 use App\Stores\Stores;
 use App\Support\Tenant;
@@ -40,6 +41,7 @@ class ImportRecentOrders implements ShouldQueue
 
                 return;
             }
+            Incidents::solved("import:{$connection->id}");
             foreach ($orders as $order) {
                 $flow->receive($order, $connection->id, simulated: $store->isSimulated(), imported: true, start: $this->start);
             }

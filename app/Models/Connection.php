@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Couriers\Couriers;
 use App\Enums\ConnectionKind;
 use App\Enums\ConnectionState;
+use App\Enums\IncidentType;
 use App\Enums\StoreMode;
 use App\Models\Concerns\BelongsToSeller;
+use App\Services\Incidents;
 use App\Stores\Store;
 use App\Stores\Stores;
 use App\Support\Tenant;
@@ -21,11 +23,14 @@ class Connection extends Model
 {
     use BelongsToSeller, HasUlids;
 
-    protected $fillable = ['kind', 'company', 'name', 'send_problem', 'credentials', 'cities', 'check_started_at', 'verified_at', 'simulated', 'problem', 'paused_until'];
+    protected $fillable = ['kind', 'company', 'name', 'send_problem', 'credentials', 'cities', 'check_started_at', 'verified_at', 'simulated', 'problem', 'paused_until', 'listening_at', 'live_since'];
+
+    /** WhatsApp cannot send anything until the seller has settled one of these. */
+    private const WHATSAPP_STOPS = ['wa_rejected', 'wa_number', 'wa_pin', 'wa_payment', 'wa_restricted'];
 
     protected $hidden = ['credentials'];
 
-    protected $attributes = ['check_started_at' => null, 'verified_at' => null, 'problem' => null, 'simulated' => false, 'company' => '', 'cities' => null, 'paused_until' => null, 'name' => null, 'send_problem' => null];
+    protected $attributes = ['check_started_at' => null, 'verified_at' => null, 'problem' => null, 'simulated' => false, 'company' => '', 'cities' => null, 'paused_until' => null, 'name' => null, 'send_problem' => null, 'listening_at' => null, 'live_since' => null];
 
     public $incrementing = true;
 
@@ -46,6 +51,8 @@ class Connection extends Model
             'simulated' => 'boolean',
             'cities' => 'array',
             'paused_until' => 'datetime',
+            'listening_at' => 'datetime',
+            'live_since' => 'datetime',
         ];
     }
 
@@ -53,6 +60,12 @@ class Connection extends Model
     public static function stores(): Collection
     {
         return self::where('kind', ConnectionKind::Store)->whereIn('company', Stores::codes())->oldest('id')->get();
+    }
+
+    /** The one that receives the files, if the seller works with files. */
+    public static function fileStore(): ?self
+    {
+        return self::stores()->first(fn (self $store) => $store->hasAccess() && $store->store()->mode() === StoreMode::File);
     }
 
     /** The one to show when there is room for only one: a store that works, else the last one chosen. */
@@ -113,6 +126,7 @@ class Connection extends Model
             // Nothing to wait for when the seller brings the orders.
             'verified_at' => $sends ? null : now(), 'simulated' => $store->isSimulated(),
         ])->save();
+        Incidents::solved("connection:{$this->id}");
     }
 
     /** Change one thing the seller fills in, and keep the rest. */
@@ -134,17 +148,48 @@ class Connection extends Model
     public function statusSent(): void
     {
         $this->write(['send_problem' => null, 'paused_until' => null]);
+        Incidents::solved("notices:{$this->id}");
     }
 
-    public function statusNotSent(string $problem): void
+    /** @param int $tries how many times this status has already been sent in vain */
+    public function statusNotSent(string $problem, int $tries = 1): void
     {
-        $this->write(['send_problem' => $problem]);
+        if ($this->write(['send_problem' => $problem])) {
+            Incidents::connection($this, IncidentType::DeliveryStatus, 'notices', $problem, $tries);
+        }
+    }
+
+    /** Somebody wants to try now. */
+    public function resume(): void
+    {
+        $this->write(['paused_until' => null]);
     }
 
     /** What the seller must fix first. */
     public function issue(): ?string
     {
         return $this->problem ?? $this->send_problem;
+    }
+
+    /** The seller's own number. Null when they have never given one. */
+    public static function whatsapp(): ?self
+    {
+        return self::where('kind', ConnectionKind::Whatsapp)->first();
+    }
+
+    /** Meta has just checked the address that receives the answers. */
+    public function listens(): void
+    {
+        self::whereKey($this->id)->update(['listening_at' => now()]);
+        $this->refresh();
+        $this->goLive();
+    }
+
+    /** From now on, real orders never get a simulated message again. */
+    public function goLive(): void
+    {
+        $this->usable() && self::whereKey($this->id)->whereNull('live_since')->update(['live_since' => now()]);
+        $this->refresh();
     }
 
     public static function courier(string $company): ?self
@@ -174,6 +219,11 @@ class Connection extends Model
     /** A company that did not answer the last check is still used: only a refused key stops everything. */
     public function usable(): bool
     {
+        if ($this->kind === ConnectionKind::Whatsapp) {
+            // Without the answers, a question would wait for ever.
+            return $this->verified_at !== null && $this->listening_at !== null && ! in_array($this->problem, self::WHATSAPP_STOPS, true);
+        }
+
         return $this->verified_at !== null && $this->problem !== 'rejected';
     }
 
@@ -185,13 +235,18 @@ class Connection extends Model
 
     public function name(): string
     {
-        return $this->kind === ConnectionKind::Courier ? (app(Couriers::class)->find($this->company)?->name() ?? '') : ($this->name ?? $this->store()?->name() ?? '');
+        return match ($this->kind) {
+            ConnectionKind::Whatsapp => 'WhatsApp',
+            ConnectionKind::Courier => app(Couriers::class)->find($this->company)?->name() ?? '',
+            ConnectionKind::Store => $this->name ?? $this->store()?->name() ?? '',
+        };
     }
 
     public function state(): ConnectionState
     {
         return match (true) {
             $this->issue() !== null => ConnectionState::Problem,
+            $this->kind === ConnectionKind::Whatsapp && $this->listening_at === null => ConnectionState::None,
             $this->verified_at !== null => ConnectionState::Connected,
             default => ConnectionState::None,
         };
@@ -203,13 +258,24 @@ class Connection extends Model
      */
     public function succeeded(bool $simulated = false, ?array $cities = null): bool
     {
-        return $this->write(['verified_at' => now(), 'problem' => null, 'check_started_at' => null, 'simulated' => $simulated]
+        $written = $this->write(['verified_at' => now(), 'problem' => null, 'check_started_at' => null, 'simulated' => $simulated]
             + ($cities === null ? [] : ['cities' => json_encode($cities)]));
+        $written && Incidents::solved("connection:{$this->id}");
+
+        return $written;
     }
 
     public function failed(string $problem): void
     {
-        $this->write(['problem' => $problem, 'check_started_at' => null]);
+        if (! $this->write(['problem' => $problem, 'check_started_at' => null])) {
+            return;
+        }
+        if (in_array($problem, ['bad_order', 'no_import'], true)) {
+            Incidents::connection($this, IncidentType::Order, $problem === 'bad_order' ? 'orders' : 'import', $problem);
+        } elseif ($this->verified_at !== null) {
+            // Never connected, it is only a step of the setup.
+            Incidents::connection($this, IncidentType::Connection, 'connection', $problem);
+        }
     }
 
     /**
@@ -234,8 +300,9 @@ class Connection extends Model
     {
         DB::transaction(function () {
             self::lockForUpdate()->findOrFail($this->id)->update([
-                'credentials' => [], 'verified_at' => null, 'problem' => null, 'send_problem' => null, 'check_started_at' => null, 'simulated' => false, 'cities' => null, 'paused_until' => null,
+                'credentials' => [], 'verified_at' => null, 'problem' => null, 'send_problem' => null, 'check_started_at' => null, 'simulated' => false, 'cities' => null, 'paused_until' => null, 'listening_at' => null,
             ]);
+            Incidents::solved("connection:{$this->id}", "notices:{$this->id}", "news:{$this->id}");
             // Never replaced by another company here: the seller chooses.
             $this->kind === ConnectionKind::Courier && Seller::whereKey($this->seller_id)->where('courier', $this->company)->update(['courier' => null]);
         });
@@ -250,7 +317,11 @@ class Connection extends Model
     /** Where the seller manages or repairs it. */
     public function link(): string
     {
-        return $this->kind === ConnectionKind::Courier ? route('settings.connect', ['livreur' => $this->company]) : route('settings.store', $this->id);
+        return match ($this->kind) {
+            ConnectionKind::Whatsapp => route('settings.whatsapp'),
+            ConnectionKind::Courier => route('settings.connect', ['livreur' => $this->company]),
+            ConnectionKind::Store => route('settings.store', $this->id),
+        };
     }
 
     /**

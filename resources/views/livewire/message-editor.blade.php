@@ -56,9 +56,9 @@
         @if ($kind === 'ask')
             <fieldset class="grid grid-cols-2 gap-3">
                 <legend class="mb-2 font-medium">{{ __('editor.message.buttons') }}</legend>
-                @foreach (['yes', 'no', 'call'] as $button)
-                    <div class="{{ $button === 'call' ? 'col-span-2' : '' }}">
-                        <x-input :name="'form.'.$button" wire:model.live.debounce.400ms="form.{{ $button }}" :label="__('editor.'.$button)" :help="$button === 'call' ? __('editor.call_help') : null" :maxlength="Definition::MAX_BUTTON" autocomplete="off" dir="auto" />
+                @foreach (['yes', 'no', 'change', 'call'] as $button)
+                    <div class="{{ in_array($button, ['change', 'call'], true) ? 'col-span-2' : '' }}">
+                        <x-input :name="'form.'.$button" wire:model.live.debounce.400ms="form.{{ $button }}" :label="__('editor.'.$button)" :help="in_array($button, ['change', 'call'], true) ? __('editor.'.$button.'_help') : null" :maxlength="Definition::MAX_BUTTON" autocomplete="off" dir="auto" />
                     </div>
                 @endforeach
             </fieldset>
@@ -75,7 +75,7 @@
         @if ($kind === 'alert_seller')
             <x-bubble data-preview class="wrap-anywhere whitespace-pre-line">{{ $example }}</x-bubble>
         @else
-            <x-phone :shop="auth()->user()->shop_name ?: __('messages.missing.boutique')" :label="__('editor.message.preview')" :buttons="$kind === 'ask' ? array_filter([$part['yes'], $part['no'], $part['call'] ?? '']) : []">{{ $example }}</x-phone>
+            <x-phone :shop="auth()->user()->shop_name ?: __('messages.missing.boutique')" :label="__('editor.message.preview')" :buttons="$kind === 'ask' ? array_filter(Definition::buttons($part)) : []">{{ $example }}</x-phone>
         @endif
     </div>
 </div>

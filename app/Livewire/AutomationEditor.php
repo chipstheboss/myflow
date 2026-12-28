@@ -108,8 +108,8 @@ class AutomationEditor extends Component
         if ($this->before === [] && trim($this->text('text')) !== '') {
             $this->before = $this->form;
         }
-        // The third button stays the seller's choice: only its language follows.
-        $buttons = $this->text('call') === '' ? array_diff_key($starter['buttons'], ['call' => 1]) : $starter['buttons'];
+        // The optional buttons stay the seller's choice: only their language follows.
+        $buttons = array_filter($starter['buttons'], fn (string $button) => ! in_array($button, ['call', 'change'], true) || $this->text($button) !== '', ARRAY_FILTER_USE_KEY);
         $this->form = ['text' => Words::show($starter['text'])] + $buttons + $this->form;
         $this->updatedForm();
     }
@@ -294,7 +294,7 @@ class AutomationEditor extends Component
             $part['do'] === 'wait' => $time($part['minutes']),
             $part['do'] === 'create_parcel' => ['courier' => $part['courier'] ?? ''],
             $part['do'] === 'change_status' => ['to' => $part['to']],
-            $part['do'] === 'ask' => ['text' => Words::show($part['text']), 'yes' => $part['yes'], 'no' => $part['no'], 'call' => $part['call'] ?? '', 'wait' => $part['wait_for_answer'] ? '1' : '0'],
+            $part['do'] === 'ask' => ['text' => Words::show($part['text']), 'yes' => $part['yes'], 'no' => $part['no'], 'change' => $part['change'] ?? '', 'call' => $part['call'] ?? '', 'wait' => $part['wait_for_answer'] ? '1' : '0'],
             default => ['text' => Words::show($part['text'])],
         };
     }
@@ -371,11 +371,11 @@ class AutomationEditor extends Component
             'change_status' => in_array($this->text('to'), ['to_call', 'confirmed', 'cancelled'], true) ? ['to' => $this->text('to')] : [],
             'create_parcel' => in_array($this->text('courier'), Couriers::codes(), true) ? ['courier' => $this->text('courier')] : [],
             'ask' => ['text' => Words::read($this->text('text')), 'yes' => $this->text('yes', 100), 'no' => $this->text('no', 100), 'wait_for_answer' => $this->text('wait') !== '0']
-                + ($this->text('call') === '' ? [] : ['call' => $this->text('call', 100)]),
+                + array_filter(['change' => $this->text('change', 100), 'call' => $this->text('call', 100)], fn (string $text) => $text !== ''),
             default => ['text' => Words::read($this->text('text'))],
         };
 
         // What is optional disappears when it is emptied.
-        return $new + array_diff_key($step, ['courier' => 1, 'call' => 1]);
+        return $new + array_diff_key($step, ['courier' => 1, 'call' => 1, 'change' => 1]);
     }
 }

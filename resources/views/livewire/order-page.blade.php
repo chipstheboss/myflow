@@ -113,7 +113,20 @@
         @endif
     </x-card>
 
-    <x-card :title="__('order.products')">
+    <x-card id="products" :title="__('order.products')">
+        @if ($changing && $canCorrect && $order->isCash())
+            <form wire:submit="changeProduct" class="mb-6 flex flex-col gap-5" novalidate>
+                <x-input name="product" wire:model="product" :label="__('order.new_product')" autocomplete="off" />
+                <div class="grid grid-cols-2 gap-4">
+                    <x-input name="quantity" wire:model="quantity" :label="__('stores.new.quantity')" inputmode="numeric" autocomplete="off" />
+                    <x-input name="total" wire:model="total" :label="__('order.new_total')" inputmode="decimal" autocomplete="off" />
+                </div>
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <x-button variant="second" type="submit">{{ __('order.change_save') }}</x-button>
+                    <x-button variant="quiet" wire:click="$set('changing', false)">{{ __('ui.cancel') }}</x-button>
+                </div>
+            </form>
+        @endif
         <ul>
             @foreach ($order->items as $item)
                 <li class="border-line flex justify-between gap-4 border-t py-3 first:border-t-0 first:pt-0"><span class="min-w-0 wrap-anywhere">{{ $item['quantity'] }} x {{ $item['name'] }}</span>
@@ -121,6 +134,7 @@
             @endforeach
         </ul>
         <p class="border-line flex justify-between gap-4 border-t pt-3 font-semibold"><span>{{ __('order.total') }}</span><span class="whitespace-nowrap">{{ $order->price() }}</span></p>
+        @if ($canCorrect && $order->isCash() && ! $changing)<x-button variant="quiet" class="mt-3" wire:click="openChange">{{ __('order.change') }}</x-button>@endif
         @if (! $order->isCash())
             <p class="mt-3" data-money><x-badge tone="ok" icon="check">{{ __('order.already_paid') }}</x-badge></p>
         @elseif ($order->status === App\Enums\OrderStatus::Delivered)

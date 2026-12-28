@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\HealthController;
+use App\Http\Middleware\RefuseSellers;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,10 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         then: function () {
             Route::middleware('api')->group(__DIR__.'/../routes/courier.php');
+            Route::middleware('api')->group(__DIR__.'/../routes/whatsapp.php');
             Route::get('/health', HealthController::class);
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Without this, a seller would be sent to the admin's login instead of being refused.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, RefuseSellers::class);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('administration', 'administration/*') ? '/administration/connexion' : '/connexion');
         $middleware->redirectUsersTo(fn (Request $request) => $request->is('administration/*') ? '/administration' : '/');
     })
@@ -31,5 +36,5 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return false;
         });
-        $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('boutique/*', 'livreur/*') || $request->expectsJson());
+        $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('boutique/*', 'livreur/*', 'whatsapp/*') || $request->expectsJson());
     })->create();

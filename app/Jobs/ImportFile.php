@@ -2,7 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Models\Connection;
 use App\Models\StoreImport;
+use App\Services\Incidents;
 use App\Services\OrderFlow;
 use App\Stores\IncomingOrder;
 use App\Support\Tenant;
@@ -49,6 +51,7 @@ class ImportFile implements ShouldQueue
                 } catch (Throwable $e) {
                     // One bad line must not stop the others.
                     Log::warning('Order not imported', ['import' => $import->id, 'error' => $e::class]);
+                    Incidents::file(Connection::findOrFail($import->connection_id), $import->id);
                 }
                 StoreImport::whereKey($import->id)->update(['done' => DB::raw('done + 1')] + ($count === null ? [] : [$count => DB::raw("$count + 1")]));
             }

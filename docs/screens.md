@@ -37,11 +37,12 @@ The idea is a parcel's route: solid blue for the road already travelled, a yello
 
 - **Shows:** name, email, password. Links to sign in and to reset the password.
 - **Main button:** "Créer mon compte"
-- **Error:** "Adresse e-mail ou mot de passe incorrect." It never says which one is wrong.
+- **Error:** "L’adresse ou le mot de passe est incorrect. Vérifiez les deux, puis réessayez." It never says which one is wrong.
+- **Then:** both open **Accueil**, even before the setup is finished.
 
 ## Configuration guidée
 
-Opens after sign-up. Each step is saved, and the seller can leave with "Continuer plus tard" and return to the same step.
+Opened from **Accueil** with "Commencer", then "Reprendre" until it is finished. It is never forced. Each step is saved, and the seller can leave with "Continuer plus tard" and return to the same step.
 
 1. **Votre boutique:** name, city, phone.
 2. **D'où viennent vos commandes ?** One card each: "Mon propre site", "Un fichier Excel ou Google Sheets", "À la main" and "Boutique Démo", which carries **Test**. For a site, the address and secret key are ready to copy, then "Vérifier la connexion" waits for a test order. The key is shown once, on the visit that creates it. Once connected, the next step opens by itself. "J'utilise une autre plateforme" records the platform's name.
@@ -60,7 +61,9 @@ Steps 2 and 3 can be skipped with "Je le ferai plus tard". "Confirmer puis expé
 It answers "What must I do now?" before showing figures.
 
 - **À traiter:** customers to call, changes asked by the store, phones and cities to check, unknown cities, messages, failed deliveries, parcels to check, delivery company, and the seller's own alerts. Each group shows 3 orders and how many are left. A connection with a problem comes first.
+- **Before the setup is finished:** a card at the top starts or resumes it.
 - **Nothing to do:** "Tout est à jour."
+- **Ce que vous pouvez faire:** every function in four groups (orders, customers, delivery, account), each with its icon and one sentence. "Envoyer un fichier" appears when the seller works with files, and the demo page when it is on.
 - **Argent encore à recevoir:** delivered orders not marked as paid, with a link to mark them.
 - **Rates:** confirmation, delivery and return, for 7, 30 or 90 days or since the beginning. Each shows its formula and its two numbers: "203 livrés sur 270 terminés".
 - **Results:** by delivery company, city (5), product (5) and automation.
@@ -144,7 +147,7 @@ What customers received, newest first, with the customer and order number. Simul
 
 Opened from **Réglages**.
 
-- **Shows:** each store and each delivery company, as "Connectée", "Non connectée" or "Problème", with the time of the last exchange. WhatsApp is shown as ready or not. The platform manages it, so the seller has nothing to set up.
+- **Shows:** each store and each delivery company, as "Connectée", "Non connectée" or "Problème", with the time of the last exchange. WhatsApp is shown the same way, with a link to its page.
 - **Stores:** "Ajouter une boutique" opens the cards of step 2. A store's page has its name, its address and key, the orders of the last 30 days if it can give them, the address that receives the statuses, and "Déconnecter", which keeps its orders. "Créer une nouvelle clé" asks first, because the old one stops working.
 - **Delivery companies:** the connected ones, with "Habituel" on the default one, then "Ajouter un livreur". Its page shows the state, the access details half hidden, "Remplacer mes accès", "En faire mon livreur habituel" and "Déconnecter".
 - **Choix du livreur:** the usual company, then another one for some cities. If a company has a problem, the order waits.
@@ -172,6 +175,19 @@ The only page where technical words are allowed. It is opened from the bottom of
 
 At `/administration`, for the admin only, with its own login and no link from the clients' pages.
 
-- **Shows:** every client, newest first: shop, name, email, sign-up date, setup progress, number of real orders and connections to check. A search by name, shop or email.
-- **Action:** "Bloquer", after a confirmation, and "Débloquer".
+A menu: Clients, Erreurs with the number of unresolved ones, and "Se déconnecter".
+
+- **Clients:** every client, newest first: shop, name, email, sign-up date, status, number of real orders and connections to check. A search by name, shop or email. The shop opens its page.
+- **Status:** "Actif" (setup finished, or an automation on and a real order received), "Configuration en cours", "Bloqué à l'étape X : reason" or "Accès bloqué".
+- **One client** (`/administration/clients/{number}`): account, unresolved errors (10, then a link to all), connections with their last successful activity and last error, orders today and over 7 days, confirmation rate (nothing under 5 orders), failed messages, last order received, then the 20 last orders and messages. Fake orders are listed with "Test" and never counted. Of a customer, only the name and the city.
+- **Erreurs** (`/administration/erreurs`): the errors of every shop, newest first, 20 per page: type, shop, what happened, what to do, date, number of tries. Five types: Message non envoyé, Connexion perdue, Commande mal reçue, Livraison pas à jour, Colis non créé. Filters by state, shop, type and period stay in the address. Only the unresolved ones at first.
+- **Actions:** "Réessayer" (only when a new try can help, off while it runs), "Marquer comme résolu" and "Bloquer", both after a confirmation, and "Débloquer".
 - **Blocked client:** returns to the login page, which says "Votre compte est bloqué. Contactez MyFlow pour le rouvrir."
+
+## Mon WhatsApp (`/reglages/whatsapp`)
+
+- **Opened from:** Accueil, Réglages, the last screen of the setup (never an extra press in the setup) and the alerts of waiting messages.
+- **Guide:** four steps on Meta's site, with the names of its buttons in English as in its documentation, then one form for what was copied. A saved value is never shown again. The guide comes back when a problem refers to one of its steps.
+- **Last step:** an address and a code to paste at Meta. The page changes by itself when Meta has checked them.
+- **Messages:** each text of the automations that are on, as "WhatsApp relit ce message", "Accepté" or "Refusé", with a link to choose another one.
+- **Changer de produit:** the third answer of a question. The order goes to "À appeler"; on its page, "Changer le produit" replaces the product, quantity and amount until a parcel exists. The seller, or the customer's "oui", then confirms it.

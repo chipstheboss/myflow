@@ -3,6 +3,7 @@
 namespace App\Automations;
 
 use App\Enums\OrderEventType;
+use App\Messaging\WhatsappTemplates;
 use App\Models\Connection;
 use App\Models\Seller;
 use App\Support\Tenant;
@@ -58,6 +59,7 @@ class Readiness
         $event = OrderEventType::tryFrom((string) $draft['start']['event']);
         $confirmed = $event === OrderEventType::CustomerConfirmed;
         $parcel = $event?->isAfterParcel() ?? false;
+        $whatsapp = Connection::whatsapp()?->live_since !== null;
         $found = [];
 
         foreach ($draft['steps'] as $step) {
@@ -65,6 +67,7 @@ class Readiness
             $problem = match (true) {
                 Words::unknown($text) => 'unknown_word',
                 str_contains($text, '{suivi}') && ! $parcel => 'no_tracking',
+                $whatsapp && in_array($step['do'], ['ask', 'send_message'], true) && WhatsappTemplates::badEdges($text) => 'whatsapp_edges',
                 $step['do'] === 'change_status' && $event !== null
                     && (! self::fits('change_status', $event) || ($event === OrderEventType::CustomerConfirmed && $step['to'] !== 'cancelled')) => 'status_too_late',
                 $step['do'] === 'create_parcel' && $event === OrderEventType::CustomerCancelled => 'cancelled',

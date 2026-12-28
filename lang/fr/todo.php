@@ -17,6 +17,7 @@ return [
     'text' => [
         'no_answer' => 'Pas de réponse. Appelez le client, puis confirmez ou annulez.',
         'callback' => 'Le client veut vous parler avant de décider. Appelez-le.',
+        'change' => 'Le client veut changer de produit. Appelez-le, changez le produit, puis confirmez.',
         'delivery' => 'Le livreur n’a pas pu livrer. Appelez le client, puis voyez avec le livreur.',
     ],
     'more' => 'Voir les :count commandes',

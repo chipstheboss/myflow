@@ -53,11 +53,9 @@ class NewOrder extends Component
             'phone' => ['required', 'string', 'max:40', self::phoneRule()],
             'city' => ['required', 'string', 'max:100'],
             'address' => ['required', 'string', 'max:500'],
-            'product' => ['required', 'string', 'max:255'],
-            'quantity' => ['required', 'regex:/^[1-9]\d{0,2}$/D'],
-            'total' => ['required', 'regex:/^\d{1,7}([.,]\d{1,2})?$/D'],
+            ...self::productRules(),
         ]);
-        $total = number_format((float) str_replace(',', '.', $data['total']), 2, '.', '');
+        $total = self::amount($data['total']);
         $quantity = (int) $data['quantity'];
 
         // Kept as it is if the seller already writes orders here.
@@ -70,6 +68,21 @@ class NewOrder extends Component
         session()->flash('success', __('stores.new.saved'));
 
         return $this->redirectRoute('orders.show', $order->id);
+    }
+
+    /** @return array<string, list<string>> */
+    public static function productRules(): array
+    {
+        return [
+            'product' => ['required', 'string', 'max:255'],
+            'quantity' => ['required', 'regex:/^[1-9]\d{0,2}$/D'],
+            'total' => ['required', 'regex:/^\d{1,7}([.,]\d{1,2})?$/D'],
+        ];
+    }
+
+    public static function amount(string $total): string
+    {
+        return number_format((float) str_replace(',', '.', $total), 2, '.', '');
     }
 
     public static function phoneRule(): \Closure

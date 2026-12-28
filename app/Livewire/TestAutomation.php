@@ -74,11 +74,8 @@ class TestAutomation extends Component
 
     public function reply(string $answer, OrderFlow $flow): void
     {
-        match ($answer) {
-            'yes', 'no' => $flow->customerReplied($this->order(), $answer === 'yes'),
-            'call' => $flow->customerAskedForCall($this->order()),
-            default => abort(404),
-        };
+        abort_unless(in_array($answer, ['yes', 'no', 'change', 'call'], true), 404);
+        $flow->customerPressed($this->order(), $answer);
         $this->dispatch('focus-on', on: 'progress');
     }
 

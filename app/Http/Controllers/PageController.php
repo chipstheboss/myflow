@@ -38,7 +38,42 @@ class PageController
             'percent' => $this->percent(...),
             'results' => $figures === null ? [] : $this->results($figures),
             'orders' => Order::fromStore()->latest('id')->limit(3)->get(),
+            'functions' => $this->functions(),
         ]);
+    }
+
+    /**
+     * Everything a seller can do, even before the setup. The words are in pages.home.functions.
+     *
+     * @return array<string, array<string, array{string, string}>> for each group, an icon and an address
+     */
+    private function functions(): array
+    {
+        $file = Connection::fileStore();
+
+        return [
+            'orders' => [
+                'follow' => ['route', route('orders')],
+                'add' => ['box', route('orders.new')],
+                ...($file ? ['file' => ['inbox', route('stores.file', $file->id)]] : []),
+                'store' => ['home', route('settings.stores')],
+            ],
+            'customers' => [
+                'automations' => ['automation', route('automations')],
+                'new_automation' => ['check', route('automations.new')],
+                'messages' => ['message', route('messages')],
+                'whatsapp' => ['phone', route('settings.whatsapp')],
+            ],
+            'delivery' => [
+                'courier' => ['truck', route('settings.connect')],
+                'choice' => ['return', route('settings.couriers')],
+                'cities' => ['pin', route('settings.cities')],
+            ],
+            'account' => [
+                'settings' => ['settings', route('settings')],
+                ...(config('couriers.demo_page') ? ['demo' => ['clock', route('demo')]] : []),
+            ],
+        ];
     }
 
     private function percent(int $part, int $total): ?string
@@ -87,6 +122,7 @@ class PageController
             'stores' => Connection::stores()->filter->hasAccess(),
             // Disconnected ones are kept for their parcels, but no longer listed.
             'couriers' => Connection::where('kind', ConnectionKind::Courier)->whereIn('company', Couriers::codes())->oldest('id')->get()->filter->hasAccess(),
+            'whatsapp' => Connection::whatsapp(),
             'unknownCities' => CourierCity::whereIn('company', array_keys(Connection::couriersWithCities()))->whereNull('courier_city_id')->count(),
         ]);
     }

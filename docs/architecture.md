@@ -1,6 +1,6 @@
 # Architecture
 
-This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, orders from any store (a site with a signed request, a file, written by hand or a simulated shop), and the automation engine. WhatsApp is simulated. Deliveries work with two simulated companies, and Ozon Express is not connected yet: its documentation is missing. The daily screens (orders, order page, dashboard) are built. Statuses are sent back to the seller's own site, but Ellectroma does not read them yet. Production is not built.
+This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, orders from any store (a site with a signed request, a file, written by hand or a simulated shop), and the automation engine. WhatsApp is simulated until the seller connects their own number; the real connection is written from Meta's documentation and has never been tried with a real account. Deliveries work with two simulated companies, and Ozon Express is not connected yet: its documentation is missing. The daily screens (orders, order page, dashboard) are built. Statuses are sent back to the seller's own site, but Ellectroma does not read them yet. Production is not built.
 
 ## Services
 
@@ -16,9 +16,9 @@ flowchart LR
         app["app<br/>Laravel and Livewire"]
         worker["worker<br/>background jobs"]
         scheduler["scheduler<br/>timed tasks"]
-        db[("db<br/>PostgreSQL")]
         redis[("redis<br/>queue")]
     end
+    db[("Supabase<br/>PostgreSQL")]
 
     seller -->|HTTPS| web
     store -->|new orders| web
@@ -35,11 +35,11 @@ flowchart LR
     worker <-->|parcels and statuses| ozon
 ```
 
-- **web** is the only service open to the internet. `db` and `redis` stay on the private Docker network.
+- **web** is the only service open to the internet. `redis` stays on the private Docker network. The database is at Supabase, reached with an encrypted connection.
 - **app**, **worker** and **scheduler** run the same image with different commands, so they always have the same version.
 - **app** never calls an outside service while a seller waits. It saves the work, and `worker` does it.
 - **scheduler** starts delayed steps, sends again the statuses a store did not receive, continues files left halfway, and asks for delivery statuses if a company does not send them.
-- **db** holds everything that matters. **redis** holds only the queue, and losing it must not lose an order.
+- **The database** (Supabase) holds everything that matters. `compose.yaml` also has a local `db`, for the browser tests and for working without Supabase. **redis** holds only the queue, and losing it must not lose an order.
 
 ## Order journey
 
@@ -129,7 +129,7 @@ Three interfaces separate MyFlow from the outside:
 | Interface | Real version | Simulated version |
 | --- | --- | --- |
 | `Store` | The seller's own site, a file, or orders written by hand | "Boutique Démo", which signs fake orders like a real site |
-| `Messenger` | WhatsApp, one number for the whole platform | Shows the message and lets the seller choose the reply |
+| `Messenger` | WhatsApp, each seller's own number | Shows the message and lets the seller choose the reply |
 | `Courier` | None yet, Ozon Express first | "Livreur Démo A" and "Livreur Démo B", moved forward on the demo page |
 
 The version is chosen for each order. A test order always gets the simulated ones, so test mode can never message a real person or create a real parcel.
@@ -258,13 +258,16 @@ A rate or a time needs at least 5 orders, otherwise "Pas encore de données".
 - **Too many requests:** nothing more is asked from that company before the time it gave.
 - **Key refused:** nothing more is asked until the seller corrects it.
 - **Late or repeated delivery status:** it never moves the order backwards.
+- **Errors for the admin:** each failure is also written in `incidents`, one open line per problem: a repeat adds to its number of tries. It holds a type and a reason, never a technical message. The line closes when the same thing works, or when the order is cancelled. Trials of the test mode are left out, and a company that misses one or two questions is not listed yet.
+- **"Réessayer" of the admin:** it locks the order, then the connection, then the error, checks again that nothing left, and uses the same path as the seller. It refuses a message that was sent or perhaps arrived, a cancelled order, and a delivered one (except a message made for after the delivery). A refused order was not kept, so only the store can send it again.
 - **Redis lost:** unfinished actions are saved in PostgreSQL, and `scheduler` queues them again.
 
 ## Security and privacy
 
 - Two kinds of accounts, in two tables with two logins: `sellers` (the clients, who sign up) and `admins` (created only by `admin:create`). `Tenant` reads only the sellers' login, so an admin is never taken for the seller with the same number.
-- The admin sees each client's account, setup progress, number of orders and connections with a problem, never a customer's details. A blocked client is logged out at the next click. Their orders and automations continue.
-- On Supabase, the first migration removes every right of the public roles `anon` and `authenticated`, on present and future tables. Production still uses its own `db`.
+- The admin sees each client's account, status, connections, activity, last 20 orders and messages, and the errors of every shop. Of a customer, only the name and the city: never the phone, the address, the text of a message or a key. A blocked client is logged out at the next click. Their orders and automations continue.
+- Every admin page and action checks the admin's login on the server. A seller gets a 403, a visitor the admin's login page. Each retry, resolution, block and unblock is written in `admin_actions`: admin, action, shop, date.
+- On Supabase, the first migration removes every right of the public roles `anon` and `authenticated`, on present and future tables. Production has its own Supabase project.
 - Every seller-owned table has a `seller_id`. Queries are filtered by seller by default, and policies check each action. Jobs carry the seller's id because nobody is logged in there.
 - Incoming orders are signed with a secret unique to each connection and carry a time, so old copies are refused. The connection decides the seller, never the content of the message.
 - Connection secrets are encrypted in the database and never shown again in full.
@@ -273,9 +276,9 @@ A rate or a time needs at least 5 orders, otherwise "Pas encore de données".
 
 ## Production
 
-GitHub Actions tests the code, builds the image and publishes it under the commit's identifier. Deployment copies the database, runs its changes and starts that image on the VPS, then reads `/health`. If it is not healthy, the previous image starts again but the database keeps its changes, so they must also work with the version before. The steps are in `docs/deploy.md`, the server is described in `infra/` and `compose.prod.yaml`.
+GitHub Actions tests the code, builds the image and publishes it under the commit's identifier. Deployment copies the database from Supabase to the VPS, runs its changes and starts that image on the VPS, then reads `/health`. If it is not healthy, the previous image starts again but the database keeps its changes, so they must also work with the version before. The steps are in `docs/deploy.md`, the server is described in `infra/` and `compose.prod.yaml`.
 
-Still to do: a daily copy of the database outside the VPS, and a test of restoring it there.
+Still to do: a daily copy of the database. Restoring a deployment's copy is rehearsed in `infra/rehearsal/run.sh`, never tried on the real Supabase.
 
 ## How a store sends an order
 
@@ -292,6 +295,17 @@ Its code has none of these today. They will be made on a branch of its own repos
 
 The demo uses a separate copy with fake customers, never the live store's orders.
 
+## WhatsApp
+
+Read in Meta's documentation on 28 December 2026 (Cloud API, v27.0). `WhatsappApi` is the only class that calls it.
+
+- **Connection:** one row per seller (`kind` whatsapp), with the number and account identifiers, the app secret, the key and the code that proves Meta's visit. `CheckWhatsapp` checks that the number belongs to the account, registers it with its 6 digits if needed, and subscribes the app. It is usable once Meta has also checked `/whatsapp/{publicId}` (`listening_at`): without answers, a question would wait for ever.
+- **Which messenger:** test orders are always simulated. From `live_since`, a real order never gets a simulated message again: if the connection breaks, the run is blocked and resumes when it is repaired.
+- **Texts:** Meta must accept a text before it is sent. `WhatsappTemplates` gives it each text of the automations that are on, under a name made from its content, so a changed text is another template. It looks at Meta's list before creating. `whatsapp:sync` asks every five minutes while something is waiting, and once a night for all. An order whose text is not accepted yet waits (`template_waiting`).
+- **Edges:** Meta refuses a text that starts or ends with a word that changes. `Readiness` warns about it.
+- **Answers:** `X-Hub-Signature-256` is checked with the seller's own secret, then the number. A button is matched to our message by `context.id`, or to the only order waiting for that phone. A written answer is shown to the seller and never interpreted. Meta may repeat anything.
+- **Sending:** Meta has no key against repeats, so a message without a clear answer is "uncertain" and never sent again.
+
 ## Not confirmed yet
 
 Nothing below may be coded from memory. Each line is removed once checked against official documentation or a real answer.
@@ -299,7 +313,7 @@ Nothing below may be coded from memory. Each line is removed once checked agains
 | Subject | To confirm | Known so far |
 | --- | --- | --- |
 | Ozon Express | Access, sign-in, parcel creation, cities, status names, whether it sends statuses or must be asked, how to avoid duplicate parcels | No public documentation found on 27 December 2026 |
-| WhatsApp | Message template approval, reply buttons (we allow 3, of 20 characters), text length, format and signature of replies, price | Meta's test number can write to at most 5 registered phones |
+| WhatsApp | Everything with a real account: approval delay and refusals of our texts, the name of a button as its `payload`, how a pause shows in the list, whether "Never" is offered for the key, price | Meta's test number can write to at most 5 registered phones |
 | Darija texts | Review of `lang/fr/darija.php` by a native speaker | Written without one. Marked "À relire" in the editor |
 | Shopify, WooCommerce, YouCan and others | Everything: access, format, signature, test shop | Not started. `stores:requests` will show which one sellers want first |
 | Render | Whether the hosting plan delays requests to a sleeping store | Ellectroma's settings use the free plan |

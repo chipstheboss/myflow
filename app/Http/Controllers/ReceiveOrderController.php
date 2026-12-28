@@ -3,16 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ConnectionKind;
+use App\Enums\IncidentType;
 use App\Enums\StoreFeature;
 use App\Exceptions\WrongAccess;
 use App\Exceptions\WrongTime;
 use App\Models\Connection;
+use App\Services\Incidents;
 use App\Services\StoreInbox;
 use App\Stores\Stores;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /** For every type of store. The address decides the seller, and the type's own signature proves the sender. */
 class ReceiveOrderController
@@ -36,7 +39,13 @@ class ReceiveOrderController
                 return $this->refuse($connection, 'bad_order', 422, array_keys($e->errors()));
             }
 
-            [$order, $created] = $inbox->take($connection, $message);
+            try {
+                [$order, $created] = $inbox->take($connection, $message);
+            } catch (Throwable $e) {
+                // Our own problem. The store is told that it failed, and may send it again.
+                rescue(fn () => Incidents::connection($connection, IncidentType::Order, 'orders', 'server'), report: false);
+                throw $e;
+            }
             $connection->succeeded($store->isSimulated());
 
             // 202: a change kept until its order arrives

@@ -43,6 +43,14 @@ class OrderPage extends Component
 
     public string $address = '';
 
+    public bool $changing = false;
+
+    public string $product = '';
+
+    public string $quantity = '1';
+
+    public string $total = '';
+
     public function mount(int $order): void
     {
         $this->orderId = Order::fromStore()->findOrFail($order)->id;
@@ -87,6 +95,25 @@ class OrderPage extends Component
         ]);
         $this->say($flow->correct($this->order(), $this->name, $this->phone, $this->city, $this->address), 'corrected');
         $this->correcting = false;
+    }
+
+    /** Empty product: the seller writes what the customer chose instead. */
+    public function openChange(): void
+    {
+        [$this->product, $this->quantity, $this->total] = ['', '1', str_replace('.', ',', (string) $this->order()->total)];
+        $this->changing = true;
+        $this->resetValidation();
+        $this->dispatch('focus-on', on: 'product');
+    }
+
+    public function changeProduct(OrderFlow $flow): void
+    {
+        $this->product = trim($this->product);
+        $this->quantity = trim($this->quantity);
+        $this->total = (string) preg_replace('/[\s\x{00a0}\x{202f}]/u', '', $this->total);
+        $data = $this->validate(NewOrder::productRules());
+        $this->say($flow->changeProduct($this->order(), $data['product'], (int) $data['quantity'], NewOrder::amount($data['total'])), 'product_changed');
+        $this->changing = false;
     }
 
     public function pay(bool $paid, OrderFlow $flow): void

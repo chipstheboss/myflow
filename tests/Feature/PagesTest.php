@@ -80,6 +80,48 @@ class PagesTest extends TestCase
         $this->get('/automatisations')->assertSee(__('pages.automations.empty_text'));
     }
 
+    public function test_a_new_seller_finds_every_function_on_the_home_page_and_can_open_it(): void
+    {
+        $this->actingAs(Seller::factory()->create()->fresh());
+        $functions = function (): array {
+            preg_match('~<section[^>]*data-functions.*?(?=<section id="resultats")~s', $this->get('/')->assertOk()->getContent(), $part);
+            preg_match_all('~href="([^"]+)"~', $part[0], $links);
+
+            return $links[1];
+        };
+
+        $all = array_map(fn ($name) => route($name), ['orders', 'orders.new', 'settings.stores', 'automations', 'automations.new', 'messages', 'settings.whatsapp', 'settings.connect', 'settings.couriers', 'settings.cities', 'settings', 'demo']);
+        $this->assertSame($all, $functions());
+        foreach ($all as $address) {
+            $this->get($address)->assertOk();
+        }
+
+        config(['couriers.demo_page' => false]);
+        $this->assertNotContains(route('demo'), $functions());
+    }
+
+    public function test_the_home_page_invites_to_start_then_to_resume_the_setup(): void
+    {
+        $seller = Seller::factory()->create()->fresh();
+        $this->actingAs($seller);
+        $this->get('/')->assertSee(__('pages.home.start_title'))->assertDontSee(__('pages.home.resume_title'));
+
+        $seller->update(['setup_step' => 2]);
+        $this->get('/')->assertSee(__('pages.home.resume_title'))->assertDontSee(__('pages.home.start_title'));
+
+        $seller->update(['setup_completed_at' => now()]);
+        $this->get('/')->assertDontSee(__('pages.home.start_title'))->assertDontSee(__('pages.home.resume_title'));
+    }
+
+    public function test_a_file_is_offered_only_to_the_seller_who_works_with_files(): void
+    {
+        $owner = Seller::factory()->create()->fresh();
+        $store = app(Tenant::class)->run($owner->id, fn () => Connection::addStore('csv_file', 'x'));
+
+        $this->actingAs($owner)->get('/')->assertSee(route('stores.file', $store->id));
+        $this->actingAs(Seller::factory()->create()->fresh())->get('/')->assertDontSee(route('stores.file', $store->id));
+    }
+
     public function test_visitors_cannot_open_the_pages(): void
     {
         foreach (array_keys(self::PAGES) as $address) {

@@ -450,7 +450,7 @@ class DeliveryTest extends TestCase
         $this->connect('spy');
         $first = $this->confirmed('EL-1', ['city' => 'Casablanca']);
         $this->assertSame([[], 'blocked'], [$spy->made, AutomationRun::sole()->status->value]);
-        $this->get('/')->assertSee('Livreur Espion ne reconnaît pas la ville')->assertSee(route('settings.cities'));
+        $this->get('/')->assertSee('Livreur Espion ne reconnaît pas la ville')->assertSee(__('alerts.links.city_unknown'));
         $this->get('/reglages')->assertSee('(1)');
 
         $id = CourierCity::sole()->id;

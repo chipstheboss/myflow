@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Couriers\Couriers;
 use App\Enums\ConnectionKind;
 use App\Enums\CourierFeature;
+use App\Enums\IncidentType;
 use App\Exceptions\WrongAccess;
 use App\Models\Connection;
 use App\Models\Parcel;
+use App\Services\Incidents;
 use App\Services\ParcelTracker;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
@@ -29,8 +31,12 @@ class ReceiveParcelNewsController
             try {
                 $all = $courier->readUpdates($connection->credentials, fn (string $name) => $request->header($name), $request->getContent());
             } catch (WrongAccess) {
+                Incidents::connection($connection, IncidentType::DeliveryStatus, 'news', 'bad_signature');
+
                 return response()->json(['error' => 'bad_signature'], 401);
             } catch (UnexpectedValueException) {
+                Incidents::connection($connection, IncidentType::DeliveryStatus, 'news', 'unreadable');
+
                 return response()->json(['error' => 'unreadable'], 422);
             }
 
@@ -47,6 +53,8 @@ class ReceiveParcelNewsController
                 }
                 $tracker->apply($parcel->id, $news);
             }
+
+            Incidents::solved("news:{$connection->id}");
 
             return response()->json(['received' => count($all)]);
         });

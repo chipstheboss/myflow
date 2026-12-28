@@ -13,11 +13,11 @@ class AccountTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_sign_up_opens_the_setup(): void
+    public function test_sign_up_opens_the_home_page(): void
     {
         Livewire::test(Register::class)
             ->set(['name' => 'Vendeur Essai', 'email' => 'vendeur@example.com', 'password' => 'mot-de-passe'])
-            ->call('save')->assertRedirect(route('setup'));
+            ->call('save')->assertRedirect(route('home'));
 
         $this->assertAuthenticated();
         $this->assertNotSame('mot-de-passe', Seller::sole()->password);
@@ -32,12 +32,12 @@ class AccountTest extends TestCase
             ->call('save')->assertHasErrors(['email' => 'unique']);
     }
 
-    public function test_login_returns_to_an_unfinished_setup_then_to_the_home_page(): void
+    public function test_login_opens_the_home_page_even_before_the_setup_is_finished(): void
     {
         $seller = Seller::factory()->create(['password' => 'mot-de-passe']);
         $login = fn () => Livewire::test(Login::class)->set(['email' => $seller->email, 'password' => 'mot-de-passe'])->call('save');
 
-        $login()->assertRedirect(route('setup'));
+        $login()->assertRedirect(route('home'));
         auth()->logout();
         $seller->update(['setup_completed_at' => now()]);
         $login()->assertRedirect(route('home'));

@@ -42,7 +42,10 @@ final readonly class Definition
         'alert_seller' => ['text'],
     ];
 
-    private const OPTIONAL = ['ask' => ['call'], 'create_parcel' => ['courier']];
+    /** Every answer a question can offer, as the customer sees them from top to bottom. */
+    private const ANSWERS = ['yes', 'no', 'change', 'call'];
+
+    private const OPTIONAL = ['ask' => ['change', 'call'], 'create_parcel' => ['courier']];
 
     /** @param array{start: array<string, mixed>, conditions: list<array<string, mixed>>, steps: list<array<string, mixed>>} $data already validated */
     public function __construct(private array $data) {}
@@ -125,6 +128,15 @@ final readonly class Definition
         };
     }
 
+    /**
+     * @param  array<string, mixed>  $step
+     * @return array<string, string> yes, no, then the optional ones
+     */
+    public static function buttons(array $step): array
+    {
+        return array_replace(array_intersect_key(array_flip(self::ANSWERS), $step), array_intersect_key($step, array_flip(self::ANSWERS)));
+    }
+
     /** @return list<string> */
     public static function stepNames(): array
     {
@@ -197,7 +209,8 @@ final readonly class Definition
                 'ask' => [
                     "steps.$i.text" => $text, "steps.$i.yes" => ['required', 'string', $button],
                     "steps.$i.no" => ['required', 'string', $button, "different:steps.$i.yes"],
-                    "steps.$i.call" => ['sometimes', 'required', 'string', $button, "different:steps.$i.yes", "different:steps.$i.no"],
+                    "steps.$i.change" => ['sometimes', 'required', 'string', $button, "different:steps.$i.yes", "different:steps.$i.no"],
+                    "steps.$i.call" => ['sometimes', 'required', 'string', $button, "different:steps.$i.yes", "different:steps.$i.no", ...(isset($step['change']) ? ["different:steps.$i.change"] : [])],
                     "steps.$i.wait_for_answer" => ['required', 'boolean:strict'],
                 ],
                 'wait' => ["steps.$i.minutes" => $minutes],
@@ -287,11 +300,11 @@ final readonly class Definition
         $say = fn (string $key, array $words = []) => __("automations.errors.$key", $words);
         $messages = [
             'steps.max' => $say('too_many_steps', ['max' => self::MAX_STEPS]), 'steps.required' => $say('no_step'), 'start.event.required' => $say('no_event'),
-            'steps.*.text.required' => $say('no_text'), 'steps.*.no.different' => $say('same_buttons'), 'steps.*.call.different' => $say('same_buttons'),
+            'steps.*.text.required' => $say('no_text'), 'steps.*.no.different' => $say('same_buttons'), 'steps.*.call.different' => $say('same_buttons'), 'steps.*.change.different' => $say('same_buttons'),
             'stores.min' => $say('no_store'), 'steps.*.courier.in' => $say('no_company'), '*' => $say('unknown'),
         ];
         foreach (['required', 'integer', 'min', 'max'] as $rule) {
-            $messages += ["steps.*.minutes.$rule" => $say('time'), "start.after_minutes.$rule" => $say('time'), "steps.*.yes.$rule" => $say('buttons'), "steps.*.no.$rule" => $say('buttons'), "steps.*.call.$rule" => $say('buttons')];
+            $messages += ["steps.*.minutes.$rule" => $say('time'), "start.after_minutes.$rule" => $say('time'), "steps.*.yes.$rule" => $say('buttons'), "steps.*.no.$rule" => $say('buttons'), "steps.*.call.$rule" => $say('buttons'), "steps.*.change.$rule" => $say('buttons')];
         }
         foreach ($conditions as $i => $condition) {
             foreach (['required', 'numeric', 'min', 'max'] as $rule) {

@@ -108,6 +108,7 @@
                     <x-option type="checkbox" name="g-many" value="1">{{ __('orders.status.to_call') }}</x-option>
                 </div>
             </x-card>
+            <x-card><x-shortcut icon="truck" href="#content" :title="__('pages.home.functions.delivery.courier.0')" :test="true">{{ __('pages.home.functions.delivery.courier.1') }}</x-shortcut></x-card>
             <x-card><x-textarea name="g-text" :label="__('editor.text.send_message')" :words="array_values(App\Automations\Words::all())" :words-label="__('editor.words_label')" /></x-card>
         </div>
     </section>

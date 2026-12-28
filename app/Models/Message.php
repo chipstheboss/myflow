@@ -10,7 +10,7 @@ class Message extends Model
 {
     use BelongsToSeller;
 
-    protected $fillable = ['order_id', 'run_id', 'position', 'text_hash', 'text', 'status'];
+    protected $fillable = ['order_id', 'run_id', 'position', 'text_hash', 'text', 'status', 'external_id'];
 
     public function order(): BelongsTo
     {

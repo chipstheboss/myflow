@@ -12,7 +12,7 @@ return [
     'register' => [
         'title' => 'Créer un compte',
         'heading' => 'Vos commandes, suivies jusqu’à la livraison',
-        'intro' => 'Créez votre compte, puis laissez-vous guider. Cinq étapes suffisent.',
+        'intro' => 'Créez votre compte et découvrez tout ce que MyFlow peut faire pour vous.',
         'button' => 'Créer mon compte',
         'other' => 'Vous avez déjà un compte ?',
         'other_link' => 'Se connecter',

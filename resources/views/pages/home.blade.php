@@ -2,9 +2,10 @@
     <x-heading :title="__('pages.home.hello', ['name' => $seller->name])" />
 
     @unless ($seller->setup_completed_at)
-        <x-card :title="__('pages.home.resume_title')">
-            <p class="text-soft mb-5">{{ __('pages.home.resume_text', ['step' => $seller->setup_step, 'total' => $seller::LAST_STEP, 'name' => __("setup.steps.{$seller->setup_step}")]) }}</p>
-            <x-button :href="route('setup')">{{ __('pages.home.resume') }}</x-button>
+        @php($start = $seller->setup_step === 1 ? 'start' : 'resume')
+        <x-card :title="__('pages.home.'.$start.'_title')">
+            <p class="text-soft mb-5">{{ __('pages.home.'.$start.'_text', ['step' => $seller->setup_step, 'total' => $seller::LAST_STEP, 'name' => __("setup.steps.{$seller->setup_step}")]) }}</p>
+            <x-button :href="route('setup')">{{ __('pages.home.'.$start) }}</x-button>
         </x-card>
     @endunless
 
@@ -46,6 +47,20 @@
         @if ($problems->isEmpty() && $todo === [])
             <p class="bg-card border-line rounded-card p-card flex items-center gap-3 border font-medium"><x-icon name="check" class="text-ok" />{{ __('todo.nothing') }}</p>
         @endif
+    </section>
+
+    <section aria-labelledby="functions" class="flex flex-col gap-4" data-functions>
+        <h2 id="functions" class="text-lead font-semibold">{{ __('pages.home.functions.title') }}</h2>
+        @foreach ($functions as $group => $items)
+            <x-card>
+                <h3 class="mb-2 font-semibold">{{ __("pages.home.functions.$group.title") }}</h3>
+                <ul class="grid gap-x-6 sm:grid-cols-2">
+                    @foreach ($items as $key => [$icon, $address])
+                        <li><x-shortcut :icon="$icon" :href="$address" :title="__('pages.home.functions.'.$group.'.'.$key.'.0')" :test="$key === 'demo'">{{ __("pages.home.functions.$group.$key.1") }}</x-shortcut></li>
+                    @endforeach
+                </ul>
+            </x-card>
+        @endforeach
     </section>
 
     <section id="resultats" aria-labelledby="results" class="flex flex-col gap-4">

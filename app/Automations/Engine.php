@@ -12,10 +12,12 @@ use App\Enums\RunStatus;
 use App\Exceptions\NotDelivered;
 use App\Exceptions\ParcelRefused;
 use App\Exceptions\RateLimited;
+use App\Exceptions\WhatsappRefused;
 use App\Exceptions\WrongAccess;
 use App\Jobs\AdvanceRun;
 use App\Jobs\CheckNoAnswer;
 use App\Jobs\HandleOrderEvent;
+use App\Messaging\WhatsappTemplates;
 use App\Models\Automation;
 use App\Models\AutomationRun;
 use App\Models\Connection;
@@ -24,6 +26,7 @@ use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\Parcel;
 use App\Services\Drivers;
+use App\Services\Incidents;
 use App\Services\OrderFlow;
 use App\Services\OrderWriter;
 use App\Services\ParcelTracker;
@@ -159,6 +162,7 @@ class Engine
                 $run->note('failed');
                 $run->fill(['status' => RunStatus::Failed, 'busy_until' => null, 'resume_at' => null])->save();
                 Alerts::waiting($order, $this->isParcelStep($run) ? 'parcel_failed' : 'message_failed');
+                Incidents::step($order, $run, $this->isParcelStep($run), null);
             }
         });
     }
@@ -372,6 +376,16 @@ class Engine
             return $this->block($order, $run, 'phone_unclear', '');
         }
 
+        $messenger = $this->drivers->messenger($order);
+        $buttons = $step['do'] === 'ask' ? Definition::buttons($step) : null;
+        if ($problem = $messenger->problem($step['text'], $buttons)) {
+            return $this->block($order, $run, $problem, '');
+        }
+        Alerts::solved($order, Alerts::MESSAGE);
+        if ($until = $messenger->pausedUntil()) {
+            return $this->pause($run, $until);
+        }
+
         // A test order writes to nobody, so the seller can try it in the evening.
         if (! $order->is_test && $morning = QuietHours::until(now())) {
             $run->note('quiet_hours');
@@ -384,15 +398,48 @@ class Engine
             : $message->update(['status' => 'sending']);
         $run->fill(['busy_until' => now()->addSeconds(self::BUSY_SECONDS)])->save();
 
-        $buttons = $step['do'] === 'ask' ? array_intersect_key($step, ['yes' => 1, 'no' => 1, 'call' => 1]) : null;
+        $id = null;
 
         return fn () => $this->call(
             $order, $run,
-            fn () => $this->drivers->messenger($order)->send($order, $message->text, $buttons, "message-{$message->id}"),
-            fn (Order $order, AutomationRun $run) => $this->messageSent($order, $run, $message, $step, 'sent'),
+            function () use ($messenger, $order, $message, $buttons, $step, &$id) {
+                $id = $messenger->send($order, $message->text, $buttons, "message-{$message->id}", $step['text']);
+            },
+            function (Order $order, AutomationRun $run) use ($message, $step, &$id) {
+                $message->fill(['external_id' => $id]);
+
+                return $this->messageSent($order, $run, $message, $step, 'sent');
+            },
             fn (Order $order, AutomationRun $run) => $this->messageSent($order, $run, $message, $step, 'uncertain'),
-            fn () => $message->update(['status' => 'retry']) && false,
+            fn (Order $order, AutomationRun $run, NotDelivered $e) => $this->messageNotSent($order, $run, $message, $step, $messenger->isSimulated(), $e),
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $step
+     * @return bool false to let the queue try again later
+     */
+    private function messageNotSent(Order $order, AutomationRun $run, Message $message, array $step, bool $simulated, NotDelivered $e): bool
+    {
+        $message->update(['status' => 'retry']);
+        $connection = $simulated || ! $run->status->isOpen() ? null : Connection::whatsapp();
+        if ($connection === null) {
+            return false;
+        }
+        if ($e instanceof RateLimited) {
+            $connection->pause($e->seconds);
+            $this->pause($run->fill(['busy_until' => null]), now()->addSeconds($e->seconds));
+        } elseif ($e instanceof WhatsappRefused && $e->problem === 'template') {
+            app(WhatsappTemplates::class)->doubt($connection, $step['text'], $step['do'] === 'ask' ? Definition::buttons($step) : []);
+            $this->block($order, $run, 'template_waiting', '');
+        } elseif ($e instanceof WrongAccess || $e instanceof WhatsappRefused) {
+            $connection->failed($e instanceof WhatsappRefused ? $e->problem : 'wa_rejected');
+            $this->block($order, $run, 'whatsapp_rejected', '');
+        } else {
+            return false;
+        }
+
+        return true;
     }
 
     /** @param array<string, mixed> $step */
@@ -402,6 +449,7 @@ class Engine
         $first = $order->asked_at === null;
         if ($status === 'uncertain') {
             Alerts::problem($order, 'message_uncertain');
+            Incidents::step($order, $run, false, 'uncertain', tried: true);
         } else {
             $type = $step['do'] !== 'ask' ? 'info_sent' : ($first ? 'message_sent' : 'reminder_sent');
             $this->writer->record($order, $type, 'automation', $this->drivers->messenger($order)->isSimulated(), $message->text);
@@ -438,8 +486,10 @@ class Engine
         if ($problem = ParcelCheck::problem($order)) {
             $parcel?->delete();
             Alerts::waiting($order, $problem);
+            $this->stop($run, $problem);
+            Incidents::step($order, $run, true, $problem);
 
-            return $this->stop($run, $problem);
+            return false;
         }
 
         // Chosen once. A new try goes to the same company, even if the seller has changed the rules since.
@@ -549,6 +599,7 @@ class Engine
             $parcel->delete();
             Alerts::waiting($order, 'parcel_refused', ['company' => $company]);
             $this->stop($run, 'refused');
+            Incidents::step($order, $run, true, 'refused', tried: true);
 
             return true;
         }
@@ -583,8 +634,10 @@ class Engine
     {
         $parcel->update(['status' => 'uncertain']);
         Alerts::waiting($order, 'parcel_uncertain', ['company' => $this->couriers->find($parcel->company)?->name() ?? '']);
+        $run->status->isOpen() && $this->stop($run, 'uncertain');
+        Incidents::step($order, $run, true, 'uncertain', tried: true);
 
-        return $run->status->isOpen() ? $this->stop($run, 'uncertain') : false;
+        return false;
     }
 
     /** Make an outside call, then save its result with fresh locks. */
@@ -610,6 +663,7 @@ class Engine
                 }
                 if ($run->status->isOpen()) {
                     $run->fill(['status' => RunStatus::Retrying, 'busy_until' => null, 'resume_at' => now()->addSeconds(max(AdvanceRun::BACKOFF))])->save();
+                    Incidents::step($order, $run, $this->isParcelStep($run), $e instanceof RateLimited ? 'busy' : ($e instanceof WrongAccess ? 'rejected' : 'unavailable'), tried: true);
                 } else {
                     $this->drop($run);
                 }
@@ -701,6 +755,8 @@ class Engine
 
     private function stepDone(AutomationRun $run, string $result, bool $awaitAnswer = false): bool
     {
+        // The parcel says itself when it exists. What may have arrived stays to be looked at.
+        $this->isParcelStep($run) || Incidents::stepSettled($run);
         $run->note($result);
         $run->position++;
         $run->fill(['status' => $awaitAnswer ? RunStatus::AwaitingAnswer : RunStatus::Running, 'busy_until' => null, 'resume_at' => null])->save();
@@ -725,7 +781,13 @@ class Engine
             Alerts::solved($order, ['city_unclear']);
         }
         $run->fill(['status' => RunStatus::Blocked, 'reason' => $problem, 'resume_at' => null, 'busy_until' => null])->save();
+        if (in_array($problem, Alerts::MESSAGE, true)) {
+            // One reason at a time.
+            Alerts::solved($order, array_diff(Alerts::MESSAGE, [$problem]));
+        }
         Alerts::waiting($order, $problem, ['company' => $company]);
+        // Meta reading a text is not a failure.
+        $problem === 'template_waiting' || Incidents::step($order, $run, $this->isParcelStep($run), $problem);
 
         return false;
     }
@@ -741,6 +803,7 @@ class Engine
     {
         $run->fill(['status' => RunStatus::Stopped, 'reason' => $reason, 'resume_at' => null, 'busy_until' => null])->save();
         $this->drop($run);
+        Incidents::stepSettled($run);
 
         return false;
     }

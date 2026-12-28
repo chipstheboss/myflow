@@ -2,7 +2,9 @@
 
 namespace App\Automations;
 
+use App\Jobs\SyncWhatsapp;
 use App\Models\Automation;
+use App\Models\Connection;
 use Illuminate\Support\Facades\DB;
 
 /** Ready-made automations. Their texts are copied when chosen, so changing them here never changes a seller's own. */
@@ -17,7 +19,7 @@ class Templates
     public static function definition(string $template): array
     {
         $text = fn (string $key) => __("messages.$key");
-        $ask = fn (string $key, bool $wait) => ['do' => 'ask', 'text' => $text($key), 'yes' => $text('yes'), 'no' => $text('no'), 'wait_for_answer' => $wait];
+        $ask = fn (string $key, bool $wait) => ['do' => 'ask', 'text' => $text($key), 'yes' => $text('yes'), 'no' => $text('no'), 'change' => $text('change'), 'wait_for_answer' => $wait];
         $callThem = [['do' => 'change_status', 'to' => 'to_call'], ['do' => 'alert_seller', 'text' => $text('alert_no_answer')]];
 
         [$start, $steps] = match ($template) {
@@ -101,6 +103,8 @@ class Templates
                     ->each(fn (Automation $other) => $other->update(['active' => false]));
             }
             $automation->update(['active' => true, 'activated_at' => $automation->active ? $automation->activated_at : now()]);
+            // Meta reads the texts now, not when the first customer waits.
+            Connection::whatsapp()?->usable() && SyncWhatsapp::dispatch($automation->seller_id)->afterCommit();
         });
     }
 }

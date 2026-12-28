@@ -35,9 +35,14 @@ class Words
     /** As a customer would read it. */
     public static function example(string $text, Seller $seller, bool $forSeller = false): string
     {
+        return Text::fill($text, self::exampleOrder($seller), $forSeller);
+    }
+
+    public static function exampleOrder(Seller $seller): Order
+    {
         $order = new Order(['customer_name' => __('editor.example.name'), 'number' => 'EL-1024', 'city' => 'Rabat', 'total' => '249.00', 'tracking_number' => 'AB123456', 'items' => [['name' => __('editor.example.product'), 'quantity' => 1]]]);
         $order->setRelation('seller', $seller)->setRelation('parcel', $seller->courier === null ? null : new Parcel(['company' => $seller->courier]));
 
-        return Text::fill($text, $order, $forSeller);
+        return $order;
     }
 }

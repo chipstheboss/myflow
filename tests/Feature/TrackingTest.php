@@ -452,7 +452,7 @@ class TrackingTest extends TestCase
         {
             public int $calls = 0;
 
-            public function send(Order $order, string $text, ?array $buttons, string $key): void
+            public function send(Order $order, string $text, ?array $buttons, string $key, string $source = ''): ?string
             {
                 $this->calls++;
                 throw new NoAnswer;

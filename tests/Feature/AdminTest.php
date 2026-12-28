@@ -44,11 +44,11 @@ class AdminTest extends TestCase
         $this->get('/inscription')->assertOk()->assertDontSee('admin')->assertDontSee('role"', false);
         Livewire::test(Register::class)
             ->set(['name' => 'Vendeur Essai', 'email' => 'vendeur@example.com', 'password' => 'mot-de-passe'])
-            ->call('save')->assertRedirect(route('setup'));
+            ->call('save')->assertRedirect(route('home'));
 
         $this->assertSame(1, Seller::count());
         $this->assertSame(0, Admin::count());
-        $this->get('/administration')->assertRedirect('/administration/connexion');
+        $this->get('/administration')->assertForbidden();
     }
 
     public function test_each_login_accepts_only_its_own_accounts(): void
@@ -82,8 +82,10 @@ class AdminTest extends TestCase
     {
         $this->get('/administration')->assertRedirect('/administration/connexion');
         $this->actingAs(Seller::factory()->create()->fresh());
-        $this->get('/administration')->assertRedirect('/administration/connexion');
-        $this->post('/administration/deconnexion')->assertRedirect('/administration/connexion');
+        foreach (['/administration', '/administration/erreurs', '/administration/clients/'.Seller::sole()->id] as $address) {
+            $this->get($address)->assertForbidden()->assertSee(__('ui.page_error.403.0'));
+        }
+        $this->post('/administration/deconnexion')->assertForbidden();
         Livewire::test(Clients::class)->assertForbidden();
     }
 
@@ -109,7 +111,7 @@ class AdminTest extends TestCase
         $customer = app(Tenant::class)->run($busy->id, fn () => Order::first());
 
         $html = $this->actingAs($this->admin(), 'admin')->get('/administration')->assertOk()
-            ->assertSee('Boutique Atlas')->assertSee('Boutique Rif')->assertSee('3 commandes')->assertSee('Aucune commande')->assertSee('Étape 2 sur 5')
+            ->assertSee('Boutique Atlas')->assertSee('Boutique Rif')->assertSee('3 commandes')->assertSee('Aucune commande')->assertSee(__('admin.status.active'))->assertSee(__('admin.status.setup'))
             ->getContent();
         foreach ([$customer->customer_name, $customer->customer_phone, $customer->address, $customer->number] as $private) {
             $this->assertNotEmpty($private);
@@ -127,7 +129,7 @@ class AdminTest extends TestCase
         $login = fn (string $password = 'mot-de-passe') => Livewire::test(Login::class)->set(['email' => $seller->email, 'password' => $password])->call('save');
         $this->actingAs($this->admin(), 'admin');
 
-        Livewire::test(Clients::class)->call('block', $seller->id)->assertSee(__('admin.clients.blocked'));
+        Livewire::test(Clients::class)->call('block', $seller->id)->assertSee(__('admin.status.blocked'));
         $this->assertNotNull($seller->fresh()->blocked_at);
         $this->assertNull($other->fresh()->blocked_at);
 

@@ -13,6 +13,7 @@ use App\Enums\OrderStatus;
 use App\Enums\ParcelStatus;
 use App\Jobs\CancelParcel;
 use App\Models\AutomationVersion;
+use App\Models\Message;
 use App\Models\Order;
 use App\Models\Parcel;
 use App\Stores\IncomingOrder;
@@ -22,6 +23,7 @@ use App\Support\Phone;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** What the store, the customer, the seller and the courier do to an order. Automations react to it in the Engine. */
 class OrderFlow
@@ -245,7 +247,7 @@ class OrderFlow
 
             $this->writer->change($order, $yes ? OrderStatus::Confirmed : OrderStatus::Cancelled);
             $this->writer->record($order, $yes ? 'confirmed' : 'cancelled', 'customer', $order->is_test);
-            Alerts::solved($order, ['call_asked']);
+            Alerts::solved($order, ['call_asked', 'change_asked']);
             $this->engine->settle($order);
             $this->engine->emit($order, $yes ? OrderEventType::CustomerConfirmed : OrderEventType::CustomerCancelled);
 
@@ -253,19 +255,94 @@ class OrderFlow
         });
     }
 
-    /** The third button. Nothing is decided: reminders stop, and the customer can still say yes or no. */
+    /** @param string $button a key of Definition::buttons() */
+    public function customerPressed(Order $order, string $button): bool
+    {
+        return match ($button) {
+            'yes', 'no' => $this->customerReplied($order, $button === 'yes'),
+            'change' => $this->customerAskedForChange($order),
+            'call' => $this->customerAskedForCall($order),
+        };
+    }
+
+    /** Whether this answer is the one the order already has: pressed twice, or repeated by WhatsApp. */
+    public function alreadyDone(Order $order, string $button): bool
+    {
+        return match ($button) {
+            'yes' => $order->confirmed_at !== null && $order->status !== OrderStatus::Cancelled,
+            'no' => $order->status === OrderStatus::Cancelled,
+            'change' => $order->steps()->where('type', 'change_asked')->exists(),
+            'call' => $order->steps()->where('type', 'call_asked')->exists(),
+        };
+    }
+
+    /** Nothing is decided: reminders stop, and the customer can still say yes or no. */
     public function customerAskedForCall(Order $order): bool
     {
-        return $this->locked($order, function (Order $order) {
-            if ($order->callback_at !== null || ! in_array($order->status, [OrderStatus::AwaitingReply, OrderStatus::ToCall], true)) {
+        return $this->customerWaitsForSeller($order, 'call_asked');
+    }
+
+    /** The customer wants the order, but not this product. The seller agrees with them, then corrects the order. */
+    public function customerAskedForChange(Order $order): bool
+    {
+        return $this->customerWaitsForSeller($order, 'change_asked');
+    }
+
+    /** An answer that no button gives. Nobody guesses what it means. */
+    public function customerWrote(Order $order, string $text, string $id): bool
+    {
+        return $this->locked($order, function (Order $order) use ($text, $id) {
+            $text = Str::limit(Str::squish($text), 300);
+            $new = Alerts::raise($order, 'wrote:'.substr(hash('sha256', $id), 0, 40), $text === ''
+                ? __('alerts.customer_sent_file', ['number' => $order->number]) : __('alerts.customer_wrote', ['number' => $order->number, 'text' => $text]));
+            $new && $this->writer->record($order, 'customer_wrote', 'customer', detail: $text === '' ? null : Str::limit($text, 90, '…'));
+
+            return $new;
+        });
+    }
+
+    /** WhatsApp accepted it, then could not give it to the customer. */
+    public function messageNotDelivered(Message $message): bool
+    {
+        return $this->locked($message->order, function (Order $order) use ($message) {
+            if (! Message::whereKey($message->id)->whereIn('status', ['sent', 'uncertain'])->update(['status' => 'failed'])) {
+                return false;
+            }
+            $this->writer->record($order, 'message_undelivered', 'automation');
+            Alerts::problem($order, 'message_undelivered');
+            // They will never answer a question they did not receive.
+            $order->status === OrderStatus::AwaitingReply && $this->writer->change($order, OrderStatus::ToCall);
+
+            return true;
+        });
+    }
+
+    /** What the customer chose instead, agreed with the seller, before any parcel. */
+    public function changeProduct(Order $order, string $product, int $quantity, string $total): bool
+    {
+        return $this->locked($order, function (Order $order) use ($product, $quantity, $total) {
+            if (Parcel::where('order_id', $order->id)->exists() || ! $order->isCash() || in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Delivered, OrderStatus::Returned], true)) {
+                return false;
+            }
+            $order->fill(['items' => [['name' => $product, 'quantity' => $quantity, 'unit_price' => number_format((float) $total / $quantity, 2, '.', '')]], 'total' => $total])->save();
+            $this->writer->record($order, 'product_changed', 'seller');
+
+            return true;
+        });
+    }
+
+    private function customerWaitsForSeller(Order $order, string $asked): bool
+    {
+        return $this->locked($order, function (Order $order) use ($asked) {
+            if (! in_array($order->status, [OrderStatus::AwaitingReply, OrderStatus::ToCall], true) || $order->steps()->where('type', $asked)->exists()) {
                 return false;
             }
 
-            $order->callback_at = now();
+            $order->callback_at ??= now();
             $order->save();
             $this->writer->change($order, OrderStatus::ToCall);
-            $this->writer->record($order, 'call_asked', 'customer', $order->is_test);
-            Alerts::problem($order, 'call_asked');
+            $this->writer->record($order, $asked, 'customer', $order->is_test);
+            Alerts::problem($order, $asked);
             $this->engine->settle($order);
 
             return true;
@@ -327,6 +404,7 @@ class OrderFlow
     {
         $order->tracking_number = $parcel->tracking_number;
         $order->save();
+        Incidents::parcelExists($order);
         if ($this->writer->change($order, OrderStatus::ParcelCreated)) {
             $this->writer->record($order, 'parcel_created', 'courier', $simulated, detail: $company);
             $this->engine->emit($order, OrderEventType::ParcelCreated);

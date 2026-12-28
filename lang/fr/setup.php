@@ -52,6 +52,7 @@ return [
         'question' => 'Que répond le client ?',
         'yes' => 'Oui, il confirme',
         'no' => 'Non, il annule',
+        'change' => 'Il veut changer de produit',
         'silent' => 'Il ne répond pas',
         'working' => 'En cours…',
         'done' => 'L’essai est terminé.',
@@ -67,6 +68,7 @@ return [
         'store_missing' => 'elle démarrera dès que votre boutique sera connectée.',
         'connections' => 'Vos connexions',
         'connect_store' => 'Connecter ma boutique',
+        'connect_whatsapp' => 'Connecter mon WhatsApp',
         'home' => 'Aller à l’accueil',
     ],
 ];

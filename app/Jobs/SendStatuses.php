@@ -86,7 +86,7 @@ class SendStatuses implements ShouldQueue
         StatusNotice::whereKey($notice->id)->update($minutes === null ? ['state' => 'failed'] : ['next_at' => now()->addMinutes($minutes)]);
         // A refusal is about the address or the key. A silence is often a site that restarts: the seller is told after an hour.
         if ($refused || $notice->tries >= 4) {
-            $connection->statusNotSent($refused ? 'status_refused' : 'status_silent');
+            $connection->statusNotSent($refused ? 'status_refused' : 'status_silent', $notice->tries + 1);
         }
         if (! $refused && $minutes !== null) {
             $connection->pause(60 * min($minutes, 15));

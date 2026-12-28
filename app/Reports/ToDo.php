@@ -2,6 +2,7 @@
 
 namespace App\Reports;
 
+use App\Automations\Alerts;
 use App\Couriers\Couriers;
 use App\Enums\OrderStatus;
 use App\Models\Alert;
@@ -21,18 +22,18 @@ final class ToDo
         'contact' => ['phone_unclear', 'city_unclear'],
         'store' => ['store_cancel_late', 'store_change_late'],
         'city' => ['city_unknown'],
-        'message' => ['message_uncertain', 'message_failed', 'message_limit', 'step_failed'],
+        'message' => ['message_uncertain', 'message_failed', 'message_limit', 'step_failed', 'message_undelivered', ...Alerts::MESSAGE],
         'parcel' => ['parcel_uncertain', 'parcel_failed', 'parcel_refused', 'parcel_after_cancel', 'not_confirmed', 'address_incomplete', 'other_currency'],
         'company' => ['courier_rejected', 'courier_missing'],
     ];
 
     /** They disappear alone once solved, so the seller has nothing to tick. */
-    private const SOLVED_ALONE = ['phone_unclear', 'city_unclear', 'city_unknown', 'courier_rejected', 'courier_missing'];
+    private const SOLVED_ALONE = ['phone_unclear', 'city_unclear', 'city_unknown', 'courier_rejected', 'courier_missing', ...Alerts::MESSAGE];
 
     /** @return Collection<int, Connection> */
     public static function connections(): Collection
     {
-        return Connection::where(fn ($query) => $query->whereNotNull('problem')->orWhereNotNull('send_problem'))->whereIn('company', [...Stores::codes(), ...Couriers::codes()])->oldest('id')->get();
+        return Connection::where(fn ($query) => $query->whereNotNull('problem')->orWhereNotNull('send_problem'))->whereIn('company', [...Stores::codes(), ...Couriers::codes(), 'whatsapp'])->oldest('id')->get();
     }
 
     /**
@@ -45,12 +46,19 @@ final class ToDo
         foreach (['no_answer' => OrderStatus::ToCall, 'delivery' => OrderStatus::Refused] as $group => $status) {
             $orders = Order::fromStore()->where('status', $status);
             $total = (clone $orders)->count();
-            $items = $orders->with(['alerts' => fn ($query) => $query->whereNull('done_at')->where('key', 'like', 'text:%')])
+            $items = $orders->with(['alerts' => fn ($query) => $query->whereNull('done_at')->where(fn ($query) => $query->where('key', 'like', 'text:%')->orWhere('key', 'like', 'wrote:%')->orWhere('key', 'problem:change_asked'))])
                 ->oldest('status_changed_at')->oldest('id')->limit(self::SHOWN)->get();
             $listed = [...$listed, ...$items->modelKeys()];
             $groups[$group] = ['total' => $total, 'more' => $total > self::SHOWN ? route('orders', ['statut' => $status->value]) : null, 'items' => $items->map(fn (Order $order) => [
                 'order' => $order, 'link' => null, 'alert' => null,
-                'texts' => [__('todo.text.'.($order->callback_at !== null && $group === 'no_answer' ? 'callback' : $group)), ...$order->alerts->pluck('text')],
+                'texts' => [
+                    __('todo.text.'.match (true) {
+                        $group !== 'no_answer' || $order->callback_at === null => $group,
+                        $order->alerts->contains('key', 'problem:change_asked') => 'change',
+                        default => 'callback',
+                    }),
+                    ...$order->alerts->where('key', '!=', 'problem:change_asked')->pluck('text'),
+                ],
             ])->all()];
         }
 
@@ -73,7 +81,8 @@ final class ToDo
         return ['total' => $total, 'more' => null, 'items' => $total === 0 ? [] : $query->with('order')->oldest('id')->limit(self::SHOWN)->get()->map(function (Alert $alert) {
             $problem = Str::after($alert->key, 'problem:');
             $fix = route('orders.show', [$alert->order_id, 'corriger' => 1]);
-            $route = ['phone_unclear' => $fix, 'city_unclear' => $fix, 'city_unknown' => route('settings.cities'), 'courier_missing' => route('settings.connect'), 'courier_rejected' => route('settings.connect')][$problem] ?? null;
+            $route = ['phone_unclear' => $fix, 'city_unclear' => $fix, 'city_unknown' => route('settings.cities'), 'courier_missing' => route('settings.connect'), 'courier_rejected' => route('settings.connect'),
+                'whatsapp_missing' => route('settings.whatsapp'), 'whatsapp_rejected' => route('settings.whatsapp'), 'template_waiting' => route('settings.whatsapp'), 'template_refused' => route('settings.whatsapp')][$problem] ?? null;
 
             return [
                 'order' => $alert->order, 'texts' => [$alert->text], 'link' => $route === null ? null : [__("alerts.links.$problem"), $route],

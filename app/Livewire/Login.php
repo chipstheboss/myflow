@@ -37,7 +37,7 @@ class Login extends Component
         RateLimiter::clear($key);
         session()->regenerate();
 
-        return $this->redirectRoute(Auth::user()->setup_completed_at ? 'home' : 'setup');
+        return $this->redirectRoute('home');
     }
 
     public function render()

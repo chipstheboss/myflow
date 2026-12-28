@@ -81,7 +81,7 @@ class DashboardTest extends TestCase
 
         $groups = array_map(fn ($group) => array_map(fn ($item) => $item['order']->number, $group['items']), ToDo::groups());
         $this->assertSame(['no_answer' => ['EL-1'], 'city' => ['EL-3'], 'message' => ['EL-4'], 'delivery' => ['EL-2'], 'parcel' => ['EL-5'], 'company' => ['EL-6'], 'own' => ['EL-7']], $groups);
-        $page = $this->get('/')->assertDontSee(__('todo.nothing'))->assertSee('Mon rappel à moi')->assertSee(route('settings.cities'))
+        $page = $this->get('/')->assertDontSee(__('todo.nothing'))->assertSee('Mon rappel à moi')->assertSee(__('alerts.links.city_unknown'))
             ->assertSee(__('connections.problem.rejected.0', ['name' => 'Livreur Démo A']));
         foreach (array_keys($groups) as $group) {
             $page->assertSee(__("todo.groups.$group"));

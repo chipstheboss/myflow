@@ -62,10 +62,12 @@ class AutomationTest extends TestCase
 
             public ?Closure $before = null;
 
-            public function send(Order $order, string $text, ?array $buttons, string $key): void
+            public function send(Order $order, string $text, ?array $buttons, string $key, string $source = ''): ?string
             {
                 $this->before && ($this->before)();
                 $this->sent[] = ['text' => $text, 'buttons' => $buttons, 'key' => $key, 'at' => now()->format('d H:i')];
+
+                return null;
             }
         };
         $this->courier = SpyCourier::register();
@@ -158,7 +160,7 @@ class AutomationTest extends TestCase
         $this->work();
         $this->assertSame(OrderStatus::AwaitingReply, $order->fresh()->status);
         $this->assertStringContainsString('Boutique Essai', $this->messenger->sent[0]['text']);
-        $this->assertSame(['yes' => 'Oui, je confirme', 'no' => 'Non, j’annule'], $this->messenger->sent[0]['buttons']);
+        $this->assertSame(['yes' => 'Oui, je confirme', 'no' => 'Non, j’annule', 'change' => 'Changer de produit'], $this->messenger->sent[0]['buttons']);
         $this->assertSame([], $this->courier->made);
 
         $this->flow()->customerReplied($order, true);

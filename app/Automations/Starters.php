@@ -20,7 +20,7 @@ class Starters
                     'language' => $language,
                     'review' => $language === 'darija' && ! self::DARIJA_REVIEWED,
                     'text' => __("$file.$key"),
-                    'buttons' => $do === 'ask' ? ['yes' => __("$file.yes"), 'no' => __("$file.no"), 'call' => __("$file.call")] : [],
+                    'buttons' => $do === 'ask' ? ['yes' => __("$file.yes"), 'no' => __("$file.no"), 'change' => __("$file.change"), 'call' => __("$file.call")] : [],
                 ];
             }
         }

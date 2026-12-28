@@ -4,7 +4,6 @@ namespace App\Livewire;
 
 use App\Couriers\Couriers;
 use App\Enums\OrderStatus;
-use App\Enums\StoreMode;
 use App\Models\Connection;
 use App\Models\Order;
 use App\Models\Parcel;
@@ -89,7 +88,7 @@ class Orders extends Component
             'active' => $active,
             'empty' => $orders->isEmpty() && $active === 0 && trim($this->q) === '',
             'store' => Connection::mainStore(),
-            'file' => Connection::stores()->first(fn (Connection $store) => $store->hasAccess() && $store->store()->mode() === StoreMode::File),
+            'file' => Connection::fileStore(),
             'stores' => Connection::stores()->mapWithKeys(fn (Connection $store) => [$store->id => $store->name()])->all(),
             'companies' => Parcel::whereRelation('order', fn ($query) => $query->fromStore())->distinct()->orderBy('company')->pluck('company')
                 ->mapWithKeys(fn ($code) => [$code => $couriers->find($code)?->name() ?? $code])->all(),

@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use InvalidArgumentException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use LogicException;
@@ -130,8 +131,8 @@ class TestModeTest extends TestCase
         app(OrderFlow::class)->customerReplied($real, true);
         $this->assertSame(["MF-{$real->id}"], $spy->made);
         config(['myflow.messenger' => 'real']);
-        $this->realOrder('EL-2');
-        $this->assertSame(['sent', 'uncertain'], Message::oldest('id')->pluck('status')->all());
+        $this->assertThrows(fn () => $this->realOrder('EL-2'), InvalidArgumentException::class);
+        $this->assertSame(['sent'], Message::pluck('status')->all());
 
         $before = $this->snapshot();
         $known = Message::pluck('id');
@@ -140,7 +141,7 @@ class TestModeTest extends TestCase
             ...array_map(Templates::definition(...), array_unique([...Templates::LIBRARY, ...Templates::SETUP])),
             ...array_map(fn ($event) => self::on($event->value, ['do' => 'send_message', 'text' => 'Bonjour {client} {livreur}'], ['do' => 'alert_seller', 'text' => '{client}']), OrderEventType::cases())];
         foreach ($definitions as $definition) {
-            foreach (['yes', 'no', 'call', 'silent'] as $answer) {
+            foreach (['yes', 'no', 'change', 'call', 'silent'] as $answer) {
                 $this->playToTheEnd($this->testing($definition), $answer);
             }
         }
@@ -211,9 +212,11 @@ class TestModeTest extends TestCase
         {
             public array $sent = [];
 
-            public function send(Order $order, string $text, ?array $buttons, string $key): void
+            public function send(Order $order, string $text, ?array $buttons, string $key, string $source = ''): ?string
             {
                 $this->sent[$order->is_test ? 'test' : 'real'][] = [str_replace($order->number, 'N', $text), $buttons];
+
+                return null;
             }
         };
         $this->app->instance(SimulatedMessenger::class, $messenger);

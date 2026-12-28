@@ -27,7 +27,7 @@ class Register extends Component
         Auth::login(Seller::create($data), remember: true);
         session()->regenerate();
 
-        return $this->redirectRoute('setup');
+        return $this->redirectRoute('home');
     }
 
     public function render()

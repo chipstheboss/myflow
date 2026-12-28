@@ -15,6 +15,7 @@ async function open(name, options) {
     await page.getByLabel('Adresse e-mail').fill(`${name}-${Date.now()}@example.com`);
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
     await page.getByLabel('Mot de passe').press('Enter');
+    await page.getByRole('link', { name: 'Commencer' }).click();
     await page.getByLabel('Nom de la boutique').fill('Boutique Essai');
     await page.getByLabel('Ville').fill('Rabat');
     await page.getByLabel('Téléphone').fill('06 00 00 00 00');
@@ -49,12 +50,12 @@ async function phone() {
     await panel.getByRole('button', { name: 'produit', exact: true }).tap();
     assert.equal(await text.inputValue(), 'Bonjour [produit]');
     assert.equal(await count(page), 17);
-    await panel.getByLabel('Troisième bouton (facultatif)').fill('Appelez-moi');
+    await panel.getByLabel('Bouton pour être appelé (facultatif)').fill('Appelez-moi');
     await shot('message-texte');
     await panel.getByRole('tab', { name: 'Aperçu' }).tap();
     await panel.getByText('Bonjour Écouteurs sans fil').waitFor();
     assert.ok(!(await text.isVisible()), 'the text is behind its tab');
-    assert.equal(await panel.locator('[data-preview-button]').count(), 3);
+    assert.equal(await panel.locator('[data-preview-button]').count(), 4);
     await shot('message-apercu');
     // Arrow keys move between the tabs
     await page.keyboard.press('ArrowLeft');

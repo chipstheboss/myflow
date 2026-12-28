@@ -62,6 +62,7 @@ async function shortest() {
     await page.getByLabel('Adresse e-mail').fill(`court-${run}@example.com`);
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
     await tap('Créer mon compte');
+    await page.getByRole('link', { name: 'Commencer' }).click();
     await step(1);
 
     const presses = [];
@@ -109,6 +110,11 @@ try {
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
     await tap('Créer mon compte');
 
+    // Accueil first, with everything the seller can do
+    await see('Ce que vous pouvez faire');
+    await check('accueil-nouveau');
+    await page.getByRole('link', { name: 'Commencer' }).tap();
+
     // 1. Shop
     await see('Étape 1 sur 5');
     await page.getByLabel('Nom de la boutique').fill('Ellectroma Essai');
@@ -139,6 +145,7 @@ try {
     await page.getByLabel('Adresse e-mail').fill(email);
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
     await tap('Se connecter');
+    await page.getByRole('link', { name: 'Reprendre' }).tap();
     await see('Étape 2 sur 5');
 
     // 2. The store

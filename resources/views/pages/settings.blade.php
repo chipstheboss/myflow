@@ -31,6 +31,11 @@
                 <x-connection :connection="null" words="connections.state_courier" />
             </div>
         @endif
+        <div class="border-line border-t py-4">
+            <p class="mb-2 font-medium">WhatsApp</p>
+            <x-connection :connection="$whatsapp" words="connections.state_courier" />
+            <x-button variant="quiet" class="mt-1" :href="route('settings.whatsapp')">{{ $whatsapp?->hasAccess() ? __('pages.settings.manage', ['name' => 'WhatsApp']) : __('pages.settings.add_whatsapp') }}</x-button>
+        </div>
         <div class="border-line flex flex-wrap items-center gap-x-6 border-t pt-3">
             <x-button variant="quiet" :href="route('settings.stores')">{{ __('pages.settings.add_store') }}</x-button>
             <x-button variant="quiet" :href="route('settings.connect')">{{ __('pages.settings.add_courier') }}</x-button>

@@ -40,6 +40,12 @@ class Text
      */
     public static function fill(string $text, Order $order, bool $forSeller = false): string
     {
+        return strtr($text, self::words($text, $order, $forSeller));
+    }
+
+    /** @return array<string, string> what replaces each word in this text */
+    public static function words(string $text, Order $order, bool $forSeller = false): array
+    {
         $arabic = preg_match('/\p{Arabic}/u', $text) === 1;
         $missing = __($arabic ? 'darija.missing' : ($forSeller ? 'messages.missing_for_seller' : 'messages.missing'));
         // Asked only when needed: this one reads the database.
@@ -56,10 +62,10 @@ class Text
             '{suivi}' => (string) $order->tracking_number,
         ];
 
-        return strtr($text, collect($values)->map(function (?string $value, string $word) use ($missing) {
+        return collect($values)->map(function (?string $value, string $word) use ($missing) {
             // A store may also send "-" or only spaces.
             return preg_match('/[\pL\pN]/u', (string) $value) === 1 ? trim($value) : $missing[trim($word, '{}')];
-        })->all());
+        })->all();
     }
 
     /** @param list<array<string, mixed>> $items */

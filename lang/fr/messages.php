@@ -1,19 +1,21 @@
 <?php
 
 // Copied into a seller's automation when it is chosen. The words in {…} are replaced for each order.
+// WhatsApp refuses a text that starts or ends with one of them.
 return [
     'yes' => 'Oui, je confirme',
     'no' => 'Non, j’annule',
+    'change' => 'Changer de produit',
     'call' => 'Appelez-moi',
-    'confirm' => 'Bonjour {client}, ici {boutique}. Confirmez-vous votre commande {commande} de {total} ?',
+    'confirm' => 'Bonjour {client}, ici {boutique}. Confirmez-vous votre commande {commande} de {total} pour que nous la préparions ?',
     'confirm_details' => 'Bonjour {client}, merci pour votre commande chez {boutique} : {produit}, {total}, livraison à {ville}. Vous confirmez ?',
     'reminder' => 'Bonjour {client}, nous attendons votre réponse pour préparer la commande {commande} de {total}. La confirmez-vous ?',
     'out_for_delivery' => 'Bonjour {client}, votre colis {boutique} est en route. Préparez {total} pour le livreur.',
     'thanks' => 'Merci {client} pour votre commande chez {boutique}. À bientôt !',
 
-    'hello' => 'Bonjour {client}, ici {boutique}. Nous avons bien reçu votre commande {commande}.',
-    'after_cancel' => 'Bonjour {client}, votre commande {commande} est annulée. À bientôt chez {boutique} !',
-    'parcel_created' => 'Bonjour {client}, votre commande {commande} est prête. Votre numéro de suivi : {suivi}.',
+    'hello' => 'Bonjour {client}, ici {boutique}. Votre commande {commande} est bien arrivée chez nous.',
+    'after_cancel' => 'Bonjour {client}, votre commande {commande} est annulée. {boutique} vous dit à bientôt !',
+    'parcel_created' => 'Bonjour {client}, votre commande {commande} est prête. Votre numéro de suivi : {suivi}. À bientôt !',
     'failed' => 'Bonjour {client}, le livreur n’a pas pu vous remettre votre colis {boutique}. Quand êtes-vous disponible ?',
     'returned' => 'Bonjour {client}, votre colis {boutique} nous est revenu. Souhaitez-vous le recevoir à nouveau ?',
 

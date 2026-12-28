@@ -98,9 +98,13 @@ class MessageEditorTest extends TestCase
         $editor->call('useStarter', 99)->assertNotFound();
     }
 
-    public function test_the_third_button_is_optional_and_disappears_when_emptied(): void
+    public function test_the_other_buttons_are_optional_and_disappear_when_emptied(): void
     {
         $editor = $this->question();
+        $this->assertSame(__('messages.change'), $editor->get('draft')['steps'][0]['change']);
+        $this->assertSame(3, substr_count($editor->html(), 'data-preview-button'));
+        $editor->set('form.change', __('messages.yes'))->assertSee(__('automations.errors.same_buttons'))->set('form.change', '');
+        $this->assertArrayNotHasKey('change', $editor->get('draft')['steps'][0]);
         $this->assertArrayNotHasKey('call', $editor->get('draft')['steps'][0]);
         $editor->set('form.call', 'Appelez-moi')->assertSeeHtml('data-preview-button');
         $this->assertSame('Appelez-moi', Automation::sole()->draft['steps'][0]['call']);

@@ -19,7 +19,7 @@ async function open(name, options) {
     await page.getByLabel('Adresse e-mail').fill(email);
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
     await page.getByLabel('Mot de passe').press('Enter');
-    await page.getByText('Étape 1 sur 5').waitFor();
+    await page.getByRole('heading', { name: 'Ce que vous pouvez faire' }).waitFor();
     return { page, email };
 }
 // Never blocks: the other scenarios run at the same time, and their timers would run out.
@@ -142,6 +142,7 @@ async function retry() {
         await tap('Vérifier');
         await page.locator(`[data-state=${state}]`).waitFor();
     };
+    await page.getByRole('link', { name: 'Commencer' }).click();
     await page.getByLabel('Nom de la boutique').fill('Boutique Essai');
     await page.getByLabel('Ville').fill('Rabat');
     await page.getByLabel('Téléphone').fill('06 00 00 00 00');

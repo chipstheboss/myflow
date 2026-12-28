@@ -112,7 +112,9 @@ return [
     ],
     'yes' => 'Bouton oui',
     'no' => 'Bouton non',
-    'call' => 'Troisième bouton (facultatif)',
+    'change' => 'Bouton pour changer de produit (facultatif)',
+    'change_help' => 'La commande passe à « À appeler » et vous êtes prévenu. Vous changez le produit, puis vous confirmez.',
+    'call' => 'Bouton pour être appelé (facultatif)',
     'call_help' => 'Par exemple « Appelez-moi ». La commande passe à « À appeler » et vous êtes prévenu.',
     'after_question' => 'Et ensuite ?',
     'wait_yes' => 'Attendre un « oui »',
@@ -193,6 +195,7 @@ return [
     ],
     'problems' => [
         'unknown_word' => 'Un mot entre [ ] n’existe pas, et le client le lirait tel quel. Retirez-le, puis utilisez les boutons sous le texte.',
+        'whatsapp_edges' => 'WhatsApp refuse un texte qui commence ou finit par un mot entre [ ]. Ajoutez des mots avant ou après.',
         'no_tracking' => 'Le numéro de suivi n’existe pas encore à ce moment-là. Retirez-le du texte.',
         'status_too_late' => 'Ce statut ne peut plus changer à ce moment-là. Retirez cette étape.',
         'cancelled' => 'La commande est annulée à ce moment-là : rien à expédier. Retirez cette étape.',

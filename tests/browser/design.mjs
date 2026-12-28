@@ -67,8 +67,8 @@ try {
         await page.getByLabel('Adresse e-mail').fill(`design-${width}-${Date.now()}@example.com`);
         await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
         await page.getByRole('button', { name: 'Créer mon compte' }).click();
-        await page.getByText('Étape 1 sur 5').waitFor();
-        for (const [name, address] of [['accueil', '/'], ['suivi', '/suivi'], ['commande-nouvelle', '/suivi/nouvelle'], ['boutiques', '/reglages/boutiques/ajouter'], ['automatisations', '/automatisations'], ['nouvelle', '/automatisations/nouvelle'], ['messages', '/messages'], ['reglages', '/reglages'], ['livreurs', '/reglages/livreurs'], ['connecter', '/reglages/livreurs/connecter'], ['livreur-b', '/reglages/livreurs/connecter?livreur=demo_b'], ['villes', '/reglages/villes'], ['demonstration', '/demonstration'], ['introuvable', '/nulle-part']]) {
+        await page.getByRole('heading', { name: 'Ce que vous pouvez faire' }).waitFor();
+        for (const [name, address] of [['accueil', '/'], ['suivi', '/suivi'], ['commande-nouvelle', '/suivi/nouvelle'], ['boutiques', '/reglages/boutiques/ajouter'], ['whatsapp', '/reglages/whatsapp'], ['automatisations', '/automatisations'], ['nouvelle', '/automatisations/nouvelle'], ['messages', '/messages'], ['reglages', '/reglages'], ['livreurs', '/reglages/livreurs'], ['connecter', '/reglages/livreurs/connecter'], ['livreur-b', '/reglages/livreurs/connecter?livreur=demo_b'], ['villes', '/reglages/villes'], ['demonstration', '/demonstration'], ['introuvable', '/nulle-part']]) {
             await page.goto(address);
             if (name !== 'introuvable') await menu(page, width);
             await check(page, name, width);

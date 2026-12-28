@@ -35,6 +35,9 @@
             <h2 id="question" class="text-lead font-semibold">{{ __('setup.test.question') }}</h2>
             <x-button wire:click="reply(true)">{{ __('setup.test.yes') }}</x-button>
             <x-button variant="second" wire:click="reply(false)">{{ __('setup.test.no') }}</x-button>
+            @if (collect($automation->definition()->steps())->contains(fn ($step) => isset($step['change'])))
+                <x-button variant="second" wire:click="askChange">{{ __('setup.test.change') }}</x-button>
+            @endif
             @if ($automation->definition()->has('wait'))
                 <x-button variant="second" wire:click="noReply">{{ __('setup.test.silent') }}</x-button>
             @endif

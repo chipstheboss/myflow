@@ -2,7 +2,7 @@
     <x-heading :title="__('pages.automations.title')" :intro="__('pages.automations.intro')" />
 
     @if ($news !== '')
-        <x-message wire:key="news-{{ md5($news) }}" :title="$news">@if ($turnedOn){{ __('pages.simulated') }}@endif</x-message>
+        <x-message wire:key="news-{{ md5($news) }}" :title="$news">@if ($turnedOn){{ __(App\Models\Connection::whatsapp()?->live_since ? 'pages.simulated_parcels' : 'pages.simulated') }}@endif</x-message>
     @endif
 
     @if ($automations->isEmpty())
