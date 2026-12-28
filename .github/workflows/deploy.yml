@@ -1,0 +1,58 @@
+name: Deploy or roll back
+
+# Started by CI after each merge, or by hand: Actions, "Deploy or roll back", Run workflow.
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true }
+      version: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where
+        type: choice
+        options: [recette, production]
+      version:
+        description: '"rollback" returns to the version before. Or a commit that was already published'
+        default: rollback
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: ${{ inputs.environment }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    # One at a time, and never stopped in the middle.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # proves to Azure which environment this is
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      VERSION: ${{ inputs.version }}
+      KEY_VAULT: ${{ vars.KEY_VAULT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Receive an identity from Azure for a few minutes
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          allow-no-subscriptions: true
+      - name: Read the key of this environment only
+        run: |
+          umask 077
+          az keyvault secret show --vault-name "$KEY_VAULT" -n "kubeconfig-$ENVIRONMENT" --query value -o tsv > "$RUNNER_TEMP/kubeconfig"
+          sed -n 's/.*token: \([^ }]*\).*/::add-mask::\1/p' "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Start this version, or return to the one before
+        run: k8s/deploy.sh "$ENVIRONMENT" "$VERSION"

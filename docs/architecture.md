@@ -1,6 +1,6 @@
 # Architecture
 
-This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, orders from any store (a site with a signed request, a file, written by hand or a simulated shop), and the automation engine. WhatsApp is simulated until the seller connects their own number; the real connection is written from Meta's documentation and has never been tried with a real account. Deliveries work with two simulated companies, and with Sendit and Atlas Livraison, which have never been tried with a real account. Ozon Express is not connected yet: its documentation is missing. The daily screens (orders, order page, dashboard) are built. Statuses are sent back to the seller's own site, but Ellectroma does not read them yet. Production is not built.
+This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, orders from any store (a site with a signed request, a file, written by hand or a simulated shop), and the automation engine. WhatsApp is simulated until the seller connects their own number; the real connection is written from Meta's documentation and has never been tried with a real account. Deliveries work with two simulated companies, and with Sendit and Atlas Livraison, which have never been tried with a real account. Ozon Express is not connected yet: its documentation is missing. The daily screens (orders, order page, dashboard) are built. Statuses are sent back to the seller's own site, but Ellectroma does not read them yet. It runs on Kubernetes (K3s): see [deploy.md](deploy.md).
 
 ## Services
 
@@ -11,18 +11,20 @@ flowchart LR
     whatsapp["WhatsApp"]
     ozon["Ozon Express"]
 
-    subgraph vps["One Linux VPS, Docker Compose"]
-        web["web<br/>Caddy: HTTPS, static files"]
+    subgraph cluster["Kubernetes, once for each environment"]
+        traefik["Traefik<br/>HTTPS"]
+        web["web<br/>Caddy: static files"]
         app["app<br/>Laravel and Livewire"]
         worker["worker<br/>background jobs"]
         scheduler["scheduler<br/>timed tasks"]
         redis[("redis<br/>queue")]
+        db[("postgres")]
     end
-    db[("Supabase<br/>PostgreSQL")]
 
-    seller -->|HTTPS| web
-    store -->|new orders| web
-    whatsapp -->|customer replies| web
+    seller -->|HTTPS| traefik
+    store -->|new orders| traefik
+    whatsapp -->|customer replies| traefik
+    traefik --> web
     web --> app
     app --> db
     app -->|adds jobs| redis
@@ -35,11 +37,12 @@ flowchart LR
     worker <-->|parcels and statuses| ozon
 ```
 
-- **web** is the only service open to the internet. `redis` stays on the private Docker network. The database is at Supabase, reached with an encrypted connection.
+- **Traefik** is the only door from the internet. Network rules let each service reach only what it needs (`k8s/base/network.yaml`).
+- **app** has 2 to 5 copies: Kubernetes adds some when the processor is busy. Sessions are in the database and sent files on a shared disk, so any copy can answer.
 - **app**, **worker** and **scheduler** run the same image with different commands, so they always have the same version.
 - **app** never calls an outside service while a seller waits. It saves the work, and `worker` does it.
 - **scheduler** starts delayed steps, sends again the statuses a store did not receive, continues files left halfway, and asks for delivery statuses if a company does not send them.
-- **The database** (Supabase) holds everything that matters. `compose.yaml` also has a local `db`, for the browser tests and for working without Supabase. **redis** holds only the queue, and losing it must not lose an order.
+- **The database** holds everything that matters: PostgreSQL in each environment of the cluster. On a PC, `compose.yaml` uses its own `db` or Supabase. **redis** holds only the queue, and losing it must not lose an order.
 
 ## Order journey
 
@@ -267,18 +270,49 @@ A rate or a time needs at least 5 orders, otherwise "Pas encore de données".
 - Two kinds of accounts, in two tables with two logins: `sellers` (the clients, who sign up) and `admins` (created only by `admin:create`). `Tenant` reads only the sellers' login, so an admin is never taken for the seller with the same number.
 - The admin sees each client's account, status, connections, activity, last 20 orders and messages, and the errors of every shop. Of a customer, only the name and the city: never the phone, the address, the text of a message or a key. A blocked client is logged out at the next click. Their orders and automations continue.
 - Every admin page and action checks the admin's login on the server. A seller gets a 403, a visitor the admin's login page. Each retry, resolution, block and unblock is written in `admin_actions`: admin, action, shop, date.
-- On Supabase, the first migration removes every right of the public roles `anon` and `authenticated`, on present and future tables. Production has its own Supabase project.
+- On Supabase, the first migration removes every right of the public roles `anon` and `authenticated`, on present and future tables.
 - Every seller-owned table has a `seller_id`. Queries are filtered by seller by default, and policies check each action. Jobs carry the seller's id because nobody is logged in there.
 - Incoming orders are signed with a secret unique to each connection and carry a time, so old copies are refused. The connection decides the seller, never the content of the message.
 - Connection secrets are encrypted in the database and never shown again in full.
 - Logs contain order numbers, never names, phones, addresses or keys.
-- Production secrets live only in a protected file on the VPS and in GitHub's secret storage.
+- The secrets of `recette` and `production` live in Azure's key vault and, encrypted, in the cluster.
 
-## Production
+## From a change to production
 
-GitHub Actions tests the code, builds the image and publishes it under the commit's identifier. Deployment copies the database from Supabase to the VPS, runs its changes and starts that image on the VPS, then reads `/health`. If it is not healthy, the previous image starts again but the database keeps its changes, so they must also work with the version before. The steps are in `docs/deploy.md`, the server is described in `infra/` and `compose.prod.yaml`.
+```mermaid
+flowchart LR
+    push["Push"] --> checks["GitHub Actions<br/>tests and coverage, SonarCloud,<br/>Semgrep, Gitleaks, Trivy,<br/>browser, Kubernetes"]
+    checks -->|main| images["Images, tagged<br/>with the commit"]
+    images --> recette["recette<br/>automatic"]
+    recette --> person{{"A person<br/>approves"}}
+    person --> production["production"]
+    production -.->|not healthy, or by hand| before["version before"]
+```
 
-Still to do: a daily copy of the database. Restoring a deployment's copy is rehearsed in `infra/rehearsal/run.sh`, never tried on the real Supabase.
+```mermaid
+flowchart TB
+    subgraph azure["Azure, made by Terraform"]
+        vault["Key vault"]
+        state["Storage<br/>Terraform's state"]
+        subgraph server["Network, server and data disk"]
+            subgraph k3s["K3s, installed by Ansible"]
+                r["recette"]
+                p["production"]
+                m["monitoring<br/>Prometheus, Grafana,<br/>Loki, Alertmanager"]
+            end
+        end
+    end
+    github["GitHub Actions"] -->|short-lived identity| vault
+    github -->|deploys| k3s
+    m -->|alerts| slack["Slack"]
+```
+
+- **Terraform** has two parts. `foundation` stays: key vault and identities. `environment` is destroyed and created again by one command: network, server, disk, addresses. The state is in Azure and locked during a change.
+- **Ansible** prepares the server, installs K3s, the rights, the secrets and the monitoring.
+- **Kustomize** (`k8s/`) describes the app once, and only the differences of each environment.
+- One server with K3s rather than Azure's own Kubernetes (AKS): it fits the student credit, and shows how the cluster is built.
+
+The steps and the limits are in [deploy.md](deploy.md).
 
 ## How a store sends an order
 
@@ -320,4 +354,3 @@ Nothing below may be coded from memory. Each line is removed once checked agains
 | Darija texts | Review of `lang/fr/darija.php` by a native speaker | Written without one. Marked "À relire" in the editor |
 | Shopify, WooCommerce, YouCan and others | Everything: access, format, signature, test shop | Not started. `stores:requests` will show which one sellers want first |
 | Render | Whether the hosting plan delays requests to a sleeping store | Ellectroma's settings use the free plan |
-| School | Whether Kubernetes, Terraform, Ansible or SonarQube are graded | They were in the first README, not in the current brief |

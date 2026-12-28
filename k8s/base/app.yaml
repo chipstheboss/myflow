@@ -21,9 +21,9 @@ spec:
         - name: app
           image: ghcr.io/chipstheboss/myflow-app:__RELEASE__
           ports: [{ name: fpm, containerPort: 9000 }]
-          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 768Mi } }
+          resources: { requests: { cpu: 200m, memory: 128Mi }, limits: { memory: 768Mi } }
           # A version that starts but answers badly never receives a visitor.
-          readinessProbe: { exec: { command: [healthy] }, periodSeconds: 5, timeoutSeconds: 4, failureThreshold: 3 }
+          readinessProbe: { exec: { command: [healthy] }, periodSeconds: 10, timeoutSeconds: 4, failureThreshold: 3 }
           livenessProbe: { tcpSocket: { port: fpm }, periodSeconds: 10, initialDelaySeconds: 10 }
           # Finish the current pages, and let the others stop sending new ones here.
           lifecycle: { preStop: { exec: { command: [sleep, "5"] } } }

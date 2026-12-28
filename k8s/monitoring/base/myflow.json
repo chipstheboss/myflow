@@ -171,7 +171,7 @@
   {
    "id": 3,
    "type": "stat",
-   "title": "Temps de réponse, 95 % des pages (objectif 300 ms)",
+   "title": "Temps de réponse (objectif 300 ms)",
    "description": "",
    "datasource": {
     "type": "prometheus",

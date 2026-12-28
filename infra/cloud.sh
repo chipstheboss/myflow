@@ -6,6 +6,7 @@
 #   cloud.sh down       destroys all of it, databases included. What "first" created stays
 #   cloud.sh stop       switches the server off, to pay only for its disks and addresses. "start" switches it on
 #   cloud.sh kubectl …  runs kubectl on the server, as administrator
+#   cloud.sh grafana    shows the password, then opens Grafana on http://localhost:3000 until Ctrl+C
 # Needs: az (after "az login"), terraform, Docker and openssl.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -134,5 +135,11 @@ down)
 stop) azure vm deallocate -g myflow-environment -n myflow -o none; say "off" ;;
 start) azure vm start -g myflow-environment -n myflow -o none; say "on" ;;
 kubectl) shift; connect environment; on_server sudo k3s kubectl "$@" ;;
-*) sed -n '2,10p' "$0"; exit 1 ;;
+grafana)
+    connect environment
+    echo "http://localhost:3000   admin   $(secret grafana-password false)"
+    address=$(on_server sudo k3s kubectl -n monitoring get service prometheus-grafana -o 'jsonpath={.spec.clusterIP}')
+    ssh -i "$key" -o IdentitiesOnly=yes -N -L "127.0.0.1:3000:$address:80" "myflow@$(output raw address)"
+    ;;
+*) sed -n '2,11p' "$0"; exit 1 ;;
 esac

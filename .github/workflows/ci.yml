@@ -3,8 +3,10 @@ name: CI
 on:
   push:
   pull_request:
+  # Deploys again, for example on a new server.
+  workflow_dispatch:
 
-# Each job gets nothing more than reading the code, except "publish".
+# Each job gets nothing more than reading the code, except "publish" and the deployments.
 permissions:
   contents: read
 
@@ -17,9 +19,11 @@ env:
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
   SEMGREP_IMAGE: semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+  KUBECONFORM_IMAGE: ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
   SHELLCHECK_IMAGE: koalaman/shellcheck@sha256:c9a9cafadb136460fb5a362f6d111427486be1762adb3493d80a56a53c1cc00f
 
-# test, secrets, sast, infra and build start together. quality follows test. scan and browser follow build. publish waits for everything, deploy for publish.
+# test, secrets, sast, infra and build start together. quality follows test. scan, browser and kubernetes follow build.
+# publish waits for everything. Then recette starts by itself, and production waits for a person.
 jobs:
   test:
     name: Code style and tests
@@ -58,7 +62,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src "$SEMGREP_IMAGE" semgrep scan --metrics=off --error \
             --config p/php --config p/javascript --config p/dockerfile --config p/github-actions \
-            app config routes resources docker infra Dockerfile .github
+            app config routes resources docker infra k8s Dockerfile .github
 
   # Skipped until the secret SONAR_TOKEN exists.
   quality:
@@ -186,24 +190,85 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The real manifests, in a small cluster that lives only during this job.
+  kubernetes:
+    name: Deployment and rollback on Kubernetes
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+      - run: docker load -i images.tar.gz
+      - name: Install k3d
+        run: |
+          curl -fsSL -o k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  k3d" | sha256sum -c
+          sudo install k3d /usr/local/bin/k3d
+      - name: Create the cluster
+        run: k8s/local.sh up
+      - name: Start a version, then another
+        run: |
+          k8s/local.sh deploy aaaaaaa
+          k8s/local.sh deploy bbbbbbb
+      - name: A broken version is refused, and the previous one still answers
+        run: |
+          docker tag myflow-app good
+          docker build -t myflow-app - < k8s/broken.Dockerfile
+          if k8s/local.sh deploy ccccccc; then exit 1; fi
+          docker tag good myflow-app
+          curl -fsSk https://myflow.localhost:8443/health | grep -F bbbbbbb
+      - name: Return to the version before, in less than 5 minutes
+        timeout-minutes: 5
+        run: |
+          k8s/local.sh rollback
+          curl -fsSk https://myflow.localhost:8443/health | grep -F aaaaaaa
+      - name: Show what happened
+        if: failure()
+        run: |
+          export KUBECONFIG=k8s/.dev-cluster.yaml
+          kubectl -n dev get all
+          kubectl -n dev get events --sort-by=.lastTimestamp | tail -40
+
   infra:
-    name: Server files
+    name: Infrastructure code
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+      - name: Terraform
+        run: |
+          terraform -chdir=infra/terraform fmt -check -recursive
+          for part in foundation environment; do
+            terraform -chdir=infra/terraform/$part init -backend=false -input=false
+            terraform -chdir=infra/terraform/$part validate
+          done
       - name: Ansible and shell scripts
         run: |
           docker build -t myflow-infra infra
-          docker run --rm -e ANSIBLE_INVENTORY=inventory.example.yml -v "$PWD/infra:/infra:ro" --entrypoint ansible-lint myflow-infra --offline preflight.yml setup.yml
-          docker run --rm -v "$PWD/infra:/mnt:ro" "$SHELLCHECK_IMAGE" files/deploy.sh files/ssh-rescue.sh entrypoint.sh rehearsal/run.sh
+          docker run --rm -e SERVER_ADDRESS=x -e SERVER_USER=x -e SITE_HOSTS='{}' -e SITE_SECRETS='{}' -v "$PWD:/repo:ro" --entrypoint ansible-lint myflow-infra --offline server.yml
+          docker run --rm -v "$PWD:/mnt:ro" "$SHELLCHECK_IMAGE" k8s/deploy.sh k8s/local.sh infra/cloud.sh infra/entrypoint.sh infra/rehearsal/run.sh docker/healthy.sh
+      - name: Kubernetes files
+        run: |
+          for part in overlays/dev overlays/recette overlays/production cluster monitoring/base monitoring/cloud; do
+            kubectl kustomize "k8s/$part" | docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary -skip HelmChart,Probe,PodMonitor,PrometheusRule
+          done
+      - name: Trivy, fails on a dangerous setting
+        run: docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE" config --severity HIGH,CRITICAL --exit-code 1 --ignorefile /src/.trivyignore.yaml /src
 
   publish:
     name: Publish the images
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, secrets, sast, quality, scan, browser, infra]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [test, secrets, sast, quality, scan, browser, kubernetes, infra]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -229,37 +294,19 @@ jobs:
             done
           done
 
-  # Off until the repository variable DEPLOY_HOST exists: see docs/deploy.md.
-  deploy:
-    name: Deploy
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+  # Off until the repository variable KEY_VAULT exists: see docs/deploy.md.
+  recette:
+    name: Recette
+    if: vars.KEY_VAULT != ''
     needs: publish
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # One at a time, and never stopped in the middle.
-    concurrency:
-      group: production
-      cancel-in-progress: false
-    permissions:
-      packages: read
-    steps:
-      - name: Start this commit on the server, which returns to the previous one if it is not healthy
-        env:
-          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
-          HOST: ${{ vars.DEPLOY_HOST }}
-          PORT: ${{ vars.DEPLOY_PORT || '22' }}
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
-          # This key can only run the deployment script. The token reads the images and ends with this job.
-          printf '%s %s\n' "$GITHUB_ACTOR" "$TOKEN" | ssh -i ~/.ssh/deploy -p "$PORT" \
-            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 \
-            "deploy@$HOST" "$GITHUB_SHA"
-      - name: Check from the internet
-        env:
-          DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
-        run: curl -fsS --retry 5 --retry-all-errors --max-time 10 "https://$DOMAIN/health" | grep -F "$GITHUB_SHA"
+    permissions: { contents: read, id-token: write }
+    uses: ./.github/workflows/deploy.yml
+    with: { environment: recette, version: "${{ github.sha }}" }
+
+  # GitHub waits here until a person approves: it is a rule of its environment "production".
+  production:
+    name: Production
+    needs: recette
+    permissions: { contents: read, id-token: write }
+    uses: ./.github/workflows/deploy.yml
+    with: { environment: production, version: "${{ github.sha }}" }

@@ -16,7 +16,7 @@ kind: Role
 metadata: { name: deployer }
 rules:
   - apiGroups: ["", apps, batch, autoscaling, networking.k8s.io, policy]
-    resources: [configmaps, services, persistentvolumeclaims, deployments, statefulsets, jobs, horizontalpodautoscalers, ingresses, networkpolicies, poddisruptionbudgets]
+    resources: [configmaps, services, persistentvolumeclaims, deployments, statefulsets, jobs, cronjobs, horizontalpodautoscalers, ingresses, networkpolicies, poddisruptionbudgets]
     verbs: [get, list, watch, create, update, patch]
   - apiGroups: [batch]
     resources: [jobs]

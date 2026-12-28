@@ -6,7 +6,7 @@ Read `docs/architecture.md` before changing services, jobs or connections, and `
 
 ## Stack
 
-Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker Compose (`web`, `app`, `worker`, `scheduler`, `redis`, and a local `db`). The database is at Supabase. Production is one Linux VPS with its own Supabase project. Run PHP and Composer in Docker, not on the PC.
+Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker Compose (`web`, `app`, `worker`, `scheduler`, `redis`, and a local `db`). On a PC the database is Supabase or the local `db`. `recette` and `production` run on Kubernetes (K3s) on one Azure server, each with its own PostgreSQL. Run PHP and Composer in Docker, not on the PC.
 
 ## Scope
 
@@ -59,6 +59,8 @@ Copy-paste commands are in `README.md`. All of them must pass before a change is
 
 The images contain the code, so rebuild them after every change.
 
-Production (`docs/deploy.md`): a migration only adds, because the previous version must work after it. Nothing is changed on the server without the user's approval. After changing `infra/` or `compose.prod.yaml`, run every step of `infra/rehearsal/run.sh`.
+Kubernetes and Azure (`docs/deploy.md`): a migration only adds, because the previous version must work after it. Nothing is created, changed or destroyed at Azure without the user's approval. After changing `infra/`, run every step of `infra/rehearsal/run.sh`. After changing `k8s/`, use `k8s/local.sh`: deploy, deploy again, a broken version (`k8s/broken.Dockerfile`), rollback.
+
+Only `k8s/deploy.sh` starts or rolls back a version. A new connection between services needs its rule in `k8s/base/network.yaml`, and a new alert must be triggered once for real. A secret goes in the key vault through `infra/cloud.sh`, never in Git or in Terraform.
 
 In CI, pin actions by commit SHA, give a job only the permissions it needs, and fix a failure instead of disabling its check.

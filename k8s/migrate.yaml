@@ -1,4 +1,4 @@
-# Changes the database before the new version starts. Applied by deploy.sh.
+# Copies the database, then changes it, before the new version starts. Applied by deploy.sh.
 apiVersion: batch/v1
 kind: Job
 metadata: { name: migrate, labels: { app: migrate } }
@@ -13,6 +13,21 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext: { runAsNonRoot: true, runAsUser: 82, runAsGroup: 82, seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        - name: copy
+          image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+          command: [sh, /copy/copy.sh, before-change]
+          env:
+            - { name: PGHOST, value: postgres }
+            - { name: PGUSER, value: myflow }
+            - { name: PGDATABASE, value: myflow }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: myflow, key: DB_PASSWORD } }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+          securityContext: { runAsUser: 70, runAsGroup: 70, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: copy, mountPath: /copy }
+            - { name: backups, mountPath: /backups }
       containers:
         - name: migrate
           image: ghcr.io/chipstheboss/myflow-app:__RELEASE__
@@ -23,4 +38,7 @@ spec:
           resources: { requests: { cpu: 50m, memory: 96Mi }, limits: { memory: 512Mi } }
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
           volumeMounts: [{ name: tmp, mountPath: /tmp }]
-      volumes: [{ name: tmp, emptyDir: {} }]
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: copy, configMap: { name: copy } }
+        - { name: backups, persistentVolumeClaim: { claimName: backups } }

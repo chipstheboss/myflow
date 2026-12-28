@@ -31,7 +31,7 @@ answers() {
 }
 
 back() {
-    for part in "${parts[@]}"; do k rollout undo "deployment/$part" >/dev/null; done
+    for part in "${parts[@]}"; do k rollout undo "deployment/$part" 2>&1 | sed '/previously managed/d'; done
     if ! settled || ! answers "$(running)"; then say "URGENT: the previous version does not answer either"; exit 2; fi
     say "$(running) is running again"
 }
@@ -54,7 +54,7 @@ k apply -l 'tier!=app' -f - <<<"$all" >/dev/null
 k rollout status statefulset/postgres --timeout=180s
 k rollout status statefulset/redis --timeout=180s
 
-say "changing the database"
+say "copying, then changing the database"
 k delete job migrate --ignore-not-found --wait >/dev/null
 config=$(grep -oE 'myflow-[a-z0-9]{10}$' <<<"$all" | head -1)
 sed -e "s/__RELEASE__/$release/g" -e "s/__CONFIG__/$config/" migrate.yaml | k apply -f - >/dev/null

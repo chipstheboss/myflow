@@ -20,7 +20,8 @@ A seller can create an account, follow the guided setup, test an automation with
 - [ ] Darija texts reviewed by a native speaker
 - [x] Orders from any store: signed requests, a CSV file, by hand and a simulated shop, statuses sent back, several stores for each seller
 - [ ] Ellectroma connection
-- [ ] Production on a VPS: HTTPS, deployment, backup, rollback, monitoring
+- [x] Kubernetes on a PC: deployment without interruption, refusal of a broken version, rollback, monitoring, alerts received
+- [ ] Recette and production at Azure: written (Terraform, Ansible), never created there
 - [ ] Real WhatsApp messages: built from the documentation, never tried with a real account
 - [ ] Real Ozon Express parcels
 - [ ] A first real parcel with Sendit and Atlas Livraison: both are written from their documentation and tested with fake answers only
@@ -30,7 +31,7 @@ A box is ticked only after the part has been tested. Anything still simulated wi
 ## Documents
 
 - [Architecture](docs/architecture.md): services, order journey, security, and what is still unconfirmed
-- [Production](docs/deploy.md): prepare the server, deploy, and return to the previous version
+- [Installation](docs/deploy.md): Kubernetes on a PC and at Azure, deploy, return to the previous version, alerts
 - [Screens](docs/screens.md): each screen, its French text and its empty and error states
 - [Add a delivery company](docs/add-a-courier.md) and [add a type of store](docs/add-a-store.md)
 - [Connect your own site](docs/webhooks.md): the format of the orders and statuses
@@ -104,17 +105,31 @@ docker compose exec app php artisan demo:orders your@email 1000
 
 All the visual components are on <http://localhost:8080/composants>, in development only.
 
+## On Kubernetes
+
+`k8s/local.sh up` creates a small cluster in Docker, and `infra/cloud.sh up` creates the server at Azure with everything on it. Both are explained in [docs/deploy.md](docs/deploy.md).
+
+| Directory | What it holds |
+|---|---|
+| `k8s/` | the app on Kubernetes, its three environments, the monitoring and `deploy.sh` |
+| `infra/terraform/` | the network, the server, the disk, the key vault |
+| `infra/roles/` | Ansible: the server, K3s, the rights and the secrets |
+| `.github/workflows/` | the pipeline, and the deployment or rollback |
+
 ## Branches and CI
 
 `main` stays deployable. Each change gets its own branch and pull request. [CI](.github/workflows/ci.yml) runs on every push and pull request:
 
 ```mermaid
 flowchart LR
-    test["Code style and tests<br/>PostgreSQL, Redis"] --> publish
+    test["Code style, tests<br/>and coverage"] --> quality["Quality<br/>SonarCloud"] --> publish
+    sast["Code security<br/>Semgrep"] --> publish
     secrets["Secret scan<br/>Gitleaks"] --> publish
+    infra["Terraform, Ansible<br/>and Kubernetes files"] --> publish
     build["Build the images"] --> scan["Vulnerability scan<br/>Trivy"] --> publish
     build --> browser["Browser tests"] --> publish
-    publish["Publish to GitHub<br/>Container Registry<br/>main only"]
+    build --> kubernetes["Deployment and<br/>rollback on Kubernetes"] --> publish
+    publish["Publish<br/>main only"] --> recette["recette"] --> approve{{"Approval"}} --> production["production"]
 ```
 
 A critical flaw that has a fix stops the pipeline, and high ones are listed. The published images are the exact ones that were scanned, tagged with the full commit SHA: `ghcr.io/chipstheboss/myflow-app` and `ghcr.io/chipstheboss/myflow-web`.

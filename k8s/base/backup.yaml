@@ -1,0 +1,58 @@
+# Copies the database every night, and before each change of its structure (k8s/migrate.yaml). The last 7 of each stay.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, labels: { app: backup, tier: data-copy } }
+spec:
+  schedule: "15 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        metadata: { labels: { app: backup, uses: data } }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, seccompProfile: { type: RuntimeDefault } }
+          containers:
+            - name: backup
+              image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+              command: [sh, /copy/copy.sh, night]
+              env:
+                - { name: PGHOST, value: postgres }
+                - { name: PGUSER, value: myflow }
+                - { name: PGDATABASE, value: myflow }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: myflow, key: DB_PASSWORD } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              volumeMounts:
+                - { name: copy, mountPath: /copy }
+                - { name: backups, mountPath: /backups }
+          volumes:
+            - { name: copy, configMap: { name: copy } }
+            - { name: backups, persistentVolumeClaim: { claimName: backups } }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: copy }
+data:
+  copy.sh: |
+    set -eu
+    until pg_isready -q; do sleep 1; done
+    # Under its final name only once complete.
+    pg_dump -Fc -f "/backups/.partial-$1"
+    mv "/backups/.partial-$1" "/backups/$1-$(date -u +%Y%m%d-%H%M%S).dump"
+    ls -t "/backups/$1"-*.dump | tail -n +8 | xargs -r rm --
+    ls -l "/backups/$1"-*.dump | tail -1
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: backups }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 5Gi } }
