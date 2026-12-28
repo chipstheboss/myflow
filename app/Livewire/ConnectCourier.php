@@ -3,13 +3,12 @@
 namespace App\Livewire;
 
 use App\Automations\Engine;
-use App\Couriers\Connector;
 use App\Couriers\Courier;
 use App\Couriers\Couriers;
 use App\Enums\ConnectionKind;
 use App\Enums\ConnectionState;
 use App\Enums\CourierFeature;
-use App\Jobs\CheckCourier;
+use App\Livewire\Concerns\SavesCourierAccess;
 use App\Models\Connection;
 use App\Models\CourierRequest;
 use App\Models\Seller;
@@ -24,6 +23,8 @@ use Livewire\Component;
 #[Layout('components.layout', ['nav' => true])]
 class ConnectCourier extends Component
 {
+    use SavesCourierAccess;
+
     #[Locked]
     public bool $setup = false;
 
@@ -32,9 +33,6 @@ class ConnectCourier extends Component
     public string $company = '';
 
     public string $search = '';
-
-    /** @var array<string, string> what the seller types, emptied as soon as it is read */
-    public array $access = [];
 
     /** The form of a connected company opens only when asked. */
     public bool $replacing = false;
@@ -75,30 +73,10 @@ class ConnectCourier extends Component
         $this->resetValidation();
     }
 
-    /** Every field gets an empty text: the browser keeps what was typed in a field that merely disappears from the list. */
-    private function emptyAccess(): void
-    {
-        $this->access = array_fill_keys(Connector::FIELDS, '');
-    }
-
     public function check()
     {
-        $courier = $this->courier() ?? abort(404);
-        $saved = Connection::courier($this->company)->credentials ?? [];
-        $typed = array_map(fn ($value) => is_string($value) ? trim($value) : '', $this->access);
-        $this->access = $typed;
-        $this->validate(collect($courier->fields())->mapWithKeys(fn ($field) => [
-            "access.$field" => [isset($saved[$field]) ? 'nullable' : 'required', 'string', 'max:255'],
-        ])->all());
-        // Emptied now, so the page never receives it back.
-        $this->emptyAccess();
+        $this->saveAccess($this->company, $this->courier() ?? abort(404));
         $this->replacing = false;
-
-        $connection = Connection::updateOrCreate(['kind' => ConnectionKind::Courier, 'company' => $this->company], [
-            'credentials' => collect($courier->fields())->mapWithKeys(fn ($field) => [$field => ($typed[$field] ?? '') ?: $saved[$field]])->all(),
-            'verified_at' => null, 'problem' => null, 'check_started_at' => now(),
-        ]);
-        CheckCourier::dispatch($connection->seller_id, $connection->id, true);
 
         return $this->waitForCheck();
     }
@@ -107,9 +85,7 @@ class ConnectCourier extends Component
     public function waitForCheck()
     {
         $connection = Connection::courier($this->company);
-        if ($connection?->check_started_at?->lt(now()->subMinute())) {
-            $connection->failed('unavailable');
-        }
+        $this->giveUpSlowCheck($connection);
         if ($this->setup && $connection?->state() === ConnectionState::Connected && $this->newsAddress($connection) === null) {
             session()->flash('success', __('setup.courier.connected', ['name' => $connection->name()]));
             session()->flash('note', $connection->simulated ? __('setup.courier.simulated') : null);
@@ -138,6 +114,13 @@ class ConnectCourier extends Component
         $this->reset('missing', 'wanted', 'search');
     }
 
+    /** A company shown in the list, but not connected yet. */
+    public function askFor(string $company): void
+    {
+        $this->wanted = Couriers::soon()[$company] ?? abort(404);
+        $this->request();
+    }
+
     public function askForAnother(): void
     {
         $this->missing = true;
@@ -160,7 +143,7 @@ class ConnectCourier extends Component
         session()->flash('success', __('couriers.disconnect.done', ['name' => $connection->name()]));
         session()->flash('note', __($choose ? 'couriers.disconnect.choose' : 'couriers.disconnect.kept'));
 
-        return $this->redirectRoute($choose ? 'settings.couriers' : 'settings');
+        return $this->redirectRoute($choose ? 'settings.couriers' : 'settings.connections');
     }
 
     public function render(Couriers $couriers)
@@ -177,6 +160,7 @@ class ConnectCourier extends Component
             'usual' => $connection !== null && $this->seller()->courier === $this->company,
             'newsAddress' => $connection === null ? null : $this->newsAddress($connection),
             'connections' => $connections,
+            'soon' => array_filter(Couriers::soon(), fn (string $name) => $search === '' || str_contains(Text::plain($name), $search)),
             'couriers' => array_filter($couriers->all(), fn (Courier $one) => $search === '' || str_contains(Text::plain($one->name()), $search)),
         ])->title($courier?->name() ?? __('couriers.connect.title'));
     }

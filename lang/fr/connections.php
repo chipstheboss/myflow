@@ -21,4 +21,31 @@ return [
         'wa_secret' => ['Les réponses de vos clients n’arrivent pas : la clé secrète est fausse.', 'Refaites l’étape 3 du guide, puis collez de nouveau la clé secrète.'],
         'busy' => [':name nous demande de patienter.', 'Votre clé est enregistrée. Attendez une minute, puis réessayez.'],
     ],
+    // The page Connexions: paste a key, save
+    'quick' => [
+        'intro' => 'Collez la clé de votre site, puis celle de votre livreur. MyFlow fait le lien entre les deux.',
+        'key' => 'Clé enregistrée :',
+        'change' => 'Changer la clé',
+        'cancel' => 'Annuler',
+        'site' => [
+            'title' => 'Votre site',
+            'text' => 'Vos commandes arrivent dans MyFlow, qui demande à chaque client de confirmer.',
+            'label' => 'Clé de votre site',
+            'help' => 'Copiez-la dans votre site, puis collez-la ici. Vous ne la trouvez pas ? Demandez-la à la personne qui gère votre site. Nous la gardons chiffrée.',
+            'saved' => 'La clé de votre site est enregistrée.',
+            'last' => 'Encore une chose : donnez cette adresse à votre site',
+            'last_text' => 'C’est là qu’il enverra vos commandes. Collez-la dans ses réglages, à côté de la clé. À la première commande reçue, votre site sera connecté.',
+            'address' => 'Adresse à copier',
+            'platform' => 'Votre boutique est sur Shopify, YouCan ou WooCommerce ? MyFlow ne lit pas encore leurs clés. En attendant, envoyez vos commandes dans un fichier.',
+            'other' => 'Je n’ai pas de clé',
+        ],
+        'courier' => [
+            'title' => 'Votre livreur',
+            'text' => 'Les commandes confirmées partent chez lui. Leur statut avance ensuite tout seul dans votre suivi.',
+            'choose' => 'Votre société de livraison',
+            'label' => 'Clé de votre livreur',
+            'help' => 'Copiez-la dans votre compte chez ce livreur, puis collez-la ici. Nous la gardons chiffrée.',
+        ],
+        'whatsapp' => 'WhatsApp demande une vérification de Meta. Un guide vous accompagne étape par étape.',
+    ],
 ];
