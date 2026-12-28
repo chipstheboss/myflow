@@ -64,7 +64,7 @@ jobs:
             --config p/php --config p/javascript --config p/dockerfile --config p/github-actions \
             app config routes resources docker infra k8s Dockerfile .github
 
-  # Skipped until the secret SONAR_TOKEN exists.
+  # Only for a pull request and for main: the free plan of SonarCloud does not judge other branches.
   quality:
     name: Code quality
     needs: test
@@ -84,7 +84,7 @@ jobs:
       - name: Use the paths of this machine in the report
         run: sed -i "s#/srv/#$PWD/#g" coverage/clover.xml
       - name: SonarCloud, fails if the quality gate refuses
-        if: env.SONAR_TOKEN != ''
+        if: env.SONAR_TOKEN != '' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
         uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
 
   secrets:
