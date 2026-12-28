@@ -62,6 +62,14 @@ new_app_key() { echo "base64:$(openssl rand -base64 32)"; }
 new_password() { openssl rand -hex 18; }
 no_webhook() { echo http://nowhere.invalid/; }
 
+# Our own identifier, read in the pass Azure gave us: a school's directory can refuse to be asked.
+me() {
+    local claims
+    claims=$(azure account get-access-token --query accessToken -o tsv | cut -d. -f2 | tr '_-' '/+')
+    while [ $((${#claims} % 4)) -ne 0 ]; do claims+='='; done
+    base64 -d <<<"$claims" | grep -oE '"oid":"[^"]+"' | cut -d'"' -f4
+}
+
 on_server() { ssh -i "$key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "myflow@$(output raw address)" "$@"; }
 
 first() {
@@ -74,13 +82,14 @@ first() {
         --allow-blob-public-access false --allow-shared-key-access false -o none
     # An old state can be found again after a mistake.
     azure storage account blob-service-properties update -g "$group" --account-name "$storage" --enable-versioning true -o none
-    azure role assignment create --assignee "$(azure ad signed-in-user show --query id -o tsv)" --role "Storage Blob Data Contributor" \
+    azure role assignment create --assignee-object-id "$(me)" --assignee-principal-type User --role "Storage Blob Data Contributor" \
         --scope "$(azure storage account show -n "$storage" -g "$group" --query id -o tsv)" -o none
     # Azure needs a moment to apply a new right.
     until azure storage container create -n state --account-name "$storage" --auth-mode login -o none 2>/dev/null; do sleep 5; done
     say "Key vault and identities of GitHub"
     until connect foundation; do sleep 5; done
     tf foundation apply -input=false -auto-approve -var "resource_group=$group" -var "suffix=$suffix"
+    mkdir -p "$HOME/.ssh"
     [ -f "$key" ] || ssh-keygen -q -t ed25519 -N '' -C myflow -f "$key"
     say "Copy these in GitHub: Settings, Secrets and variables, Actions, Variables. None is a password."
     echo "AZURE_TENANT_ID=$(tf foundation output -raw tenant_id)"

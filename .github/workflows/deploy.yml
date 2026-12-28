@@ -52,7 +52,6 @@ jobs:
         run: |
           umask 077
           az keyvault secret show --vault-name "$KEY_VAULT" -n "kubeconfig-$ENVIRONMENT" --query value -o tsv > "$RUNNER_TEMP/kubeconfig"
-          sed -n 's/.*token: \([^ }]*\).*/::add-mask::\1/p' "$RUNNER_TEMP/kubeconfig"
           echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
       - name: Start this version, or return to the one before
         run: k8s/deploy.sh "$ENVIRONMENT" "$VERSION"

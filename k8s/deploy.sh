@@ -30,23 +30,35 @@ answers() {
     return 1
 }
 
-back() {
-    for part in "${parts[@]}"; do k rollout undo "deployment/$part" 2>&1 | sed '/previously managed/d'; done
-    if ! settled || ! answers "$(running)"; then say "URGENT: the previous version does not answer either"; exit 2; fi
-    say "$(running) is running again"
+# Only versions that proved healthy are remembered. Kubernetes' own history also holds the broken ones.
+known() { k get configmap releases -o "jsonpath={.data.$1}" 2>/dev/null || true; }
+remember() { k create configmap releases --from-literal=current="$1" --from-literal=previous="$2" --dry-run=client -o yaml | k apply -f - >/dev/null; }
+
+# return_to <commit>: a version Kubernetes still has.
+return_to() {
+    local part revision
+    for part in "${parts[@]}"; do
+        revision=$(k get replicasets -l "app=$part" -o jsonpath='{range .items[*]}{.metadata.annotations.deployment\.kubernetes\.io/revision}{" "}{.spec.template.spec.containers[0].image}{"\n"}{end}' \
+            | grep ":$1\$" | sort -n | tail -1 | cut -d' ' -f1) || fail "Kubernetes no longer has $1. Deploy it again: deploy.sh $env $1"
+        k rollout undo "deployment/$part" --to-revision="$revision" 2>&1 | sed '/previously managed/d'
+    done
+    if ! settled || ! answers "$1"; then say "URGENT: $1 does not answer either"; exit 2; fi
+    say "$1 is running again"
 }
 
+current=$(known current) previous=$(known previous)
 if [ "$release" = rollback ]; then
-    say "leaving $(running)"
+    [ -n "$previous" ] || fail "there is no version before"
+    say "leaving $(running) for $previous"
     # The database keeps its structure: a change only adds, so the previous version still works.
-    back
+    return_to "$previous"
+    remember "$previous" "$current"
     say "OK, in $((SECONDS - started)) seconds"
     exit
 fi
 
 [[ $release =~ ^[0-9a-f]{7,40}$ ]] || fail "give a commit, or rollback"
-before=$(running)
-say "deploying $release in $env (running: ${before:-nothing yet})"
+say "deploying $release in $env (running: ${current:-nothing yet})"
 all=$(kubectl kustomize "overlays/$env" | sed -e "s/__RELEASE__/$release/g" -e "s/__HOST__/$host/g")
 
 # First what the new version needs: settings, network, database and queue.
@@ -62,16 +74,18 @@ until [ -n "$(k get job migrate -o jsonpath='{.status.conditions[?(@.status=="Tr
 # An error can quote a customer's details: only the names of the changes are shown.
 k logs job/migrate --tail=-1 2>/dev/null | grep -E ' (DONE|FAIL)$|Nothing to migrate' || true
 [[ $(k get job migrate -o jsonpath='{.status.conditions[?(@.status=="True")].type}') == *Complete* ]] \
-    || fail "the database was not changed. ${before:-Nothing} is still running"
+    || fail "the database was not changed. ${current:-Nothing} is still running"
 
 k apply -l tier=app -f - <<<"$all" >/dev/null
 if settled && answers "$release"; then
+    if [ "$release" != "$current" ]; then remember "$release" "$current"; fi
     say "OK: $release is running in $env, in $((SECONDS - started)) seconds"
     exit
 fi
 
 say "the new version is not healthy:"
 k get pods
-if [ -z "$before" ] || [ "$before" = "$release" ]; then fail "there is no other version to return to"; fi
-back
+if [ "$current" = "$release" ]; then current=$previous; fi
+[ -n "$current" ] || fail "there is no other version to return to"
+return_to "$current"
 fail "$release was not healthy"
