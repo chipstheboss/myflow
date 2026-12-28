@@ -10,7 +10,7 @@ use SensitiveParameter;
 abstract class Connector implements Courier
 {
     /** The words for each one are in lang/fr/couriers.php. All of them are encrypted, and "key" is hidden while typed. */
-    public const FIELDS = ['key', 'customer_number'];
+    public const FIELDS = ['public_key', 'key', 'customer_number', 'pickup_city'];
 
     /** @var list<CourierFeature> */
     protected const FEATURES = [];

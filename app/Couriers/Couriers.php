@@ -23,6 +23,23 @@ class Couriers
         return array_keys(config('couriers.companies'));
     }
 
+    /** @return array<string, string> the real ones, by name */
+    public function real(): array
+    {
+        return array_map(fn (Courier $one) => $one->name(), array_filter($this->all(), fn (Courier $one) => ! $one->isSimulated()));
+    }
+
+    /** @return array<string, string> the ones sellers will not be able to connect yet */
+    public static function soon(): array
+    {
+        return config('couriers.soon');
+    }
+
+    public static function logo(string $company): ?string
+    {
+        return preg_match('/^[a-z_]+$/D', $company) && is_file(public_path("couriers/$company.webp")) ? "/couriers/$company.webp" : null;
+    }
+
     public function find(?string $company): ?Courier
     {
         return match (true) {

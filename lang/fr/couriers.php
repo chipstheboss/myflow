@@ -8,7 +8,23 @@ return [
     // One for each Connector::FIELDS
     'fields' => [
         'key' => ['label' => 'Clé :company', 'help' => 'Elle se trouve dans votre compte chez ce livreur. Nous la gardons chiffrée.', 'simulated' => 'Ce livreur est faux : inventez une clé, par exemple « essai ».'],
+        'public_key' => ['label' => 'Clé publique', 'help' => 'Elle se trouve dans votre compte chez ce livreur, à côté de la clé privée.'],
+        'pickup_city' => ['label' => 'Ville de ramassage', 'help' => 'La ville où ce livreur vient chercher vos colis, par exemple Casablanca.'],
         'customer_number' => ['label' => 'Numéro client', 'help' => 'Il se trouve dans votre compte chez ce livreur, à côté de la clé.', 'simulated' => 'Ce livreur est faux : inventez un numéro d’au moins 4 chiffres, par exemple 4210.'],
+    ],
+    // Where each company shows its keys. The menu names are the company's own words.
+    'where' => [
+        'sendit' => [
+            'public_key' => 'Dans votre compte Sendit : « Modifier mon profil », puis « Intégration API ». Copiez la clé publique.',
+            'key' => 'C’est la clé privée. Elle se trouve au même endroit que la clé publique. Nous la gardons chiffrée.',
+            'pickup_city' => 'La ville où Sendit vient chercher vos colis. Écrivez-la comme dans votre compte, par exemple Casablanca.',
+        ],
+        'atlas' => ['key' => 'Dans votre compte Atlas : « Paramètres API », puis créez une clé. Elle commence par « atl_ ». Nous la gardons chiffrée.'],
+    ],
+    'soon' => [
+        'title' => 'Pas encore disponibles',
+        'text' => 'Vous ne pouvez pas encore connecter ces sociétés. Dites-nous laquelle vous utilisez, pour nous aider à choisir la prochaine.',
+        'ask' => 'Je l’utilise',
     ],
     'news_address' => ':company nous prévient quand un colis avance. S’il vous demande une adresse, collez celle-ci dans votre compte.',
     'connect' => [
@@ -21,7 +37,7 @@ return [
         'is_usual' => 'C’est votre livreur habituel.',
         'make_usual' => 'En faire mon livreur habituel',
         'other' => 'Voir toutes les sociétés',
-        'settings' => 'Retour aux réglages',
+        'settings' => 'Retour aux connexions',
     ],
     'request' => [
         'open' => 'Ma société n’est pas dans la liste',
@@ -30,7 +46,7 @@ return [
         'help' => 'Votre demande nous aide à choisir les prochaines sociétés à ajouter.',
         'send' => 'Envoyer ma demande',
         'done' => 'Votre demande pour :name est enregistrée.',
-        'next' => 'Continuez sans livreur, ou essayez avec un livreur marqué « Test ». Vous pourrez en ajouter un plus tard dans Réglages.',
+        'next' => 'Continuez sans livreur, ou essayez avec un livreur marqué « Test ». Vous pourrez en ajouter un plus tard dans Connexions.',
         'later' => 'Nous ne pouvons pas encore promettre de date.',
     ],
     'disconnect' => [

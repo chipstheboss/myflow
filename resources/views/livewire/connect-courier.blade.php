@@ -10,7 +10,7 @@
                 @foreach ($couriers as $code => $one)
                     <li wire:key="company-{{ $code }}">
                         <button type="button" wire:click="choose('{{ $code }}')" class="bg-card border-line rounded-card p-card hover:border-brand flex w-full cursor-pointer items-center gap-4 border text-left data-loading:pointer-events-none data-loading:opacity-60">
-                            <x-icon name="truck" class="text-brand" />
+                            <x-courier-logo :company="$code" />
                             <span class="min-w-0 flex-1">
                                 <span class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{{ $one->name() }} @if ($one->isSimulated())<x-test-mark />@endif</span>
                                 <span class="text-soft text-small mt-1 block">{{ __($one->isSimulated() ? 'couriers.simulated' : 'couriers.real') }}</span>
@@ -20,7 +20,20 @@
                     </li>
                 @endforeach
             </ul>
-            @if ($couriers === [])<p role="status">{{ __('couriers.connect.none', ['search' => $search]) }}</p>@endif
+            @if ($soon !== [])
+                <h2 class="text-lead mt-4 font-semibold">{{ __('couriers.soon.title') }}</h2>
+                <p class="text-soft">{{ __('couriers.soon.text') }}</p>
+                <ul class="flex flex-col gap-3" aria-label="{{ __('couriers.soon.title') }}">
+                    @foreach ($soon as $code => $name)
+                        <li wire:key="soon-{{ $code }}" class="border-line rounded-card p-card flex flex-wrap items-center gap-4 border">
+                            <x-courier-logo :company="$code" />
+                            <span class="min-w-0 flex-1 font-semibold">{{ $name }}</span>
+                            <x-button variant="quiet" wire:click="askFor('{{ $code }}')">{{ __('couriers.soon.ask') }}<span class="sr-only"> {{ $name }}</span></x-button>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+            @if ($couriers === [] && $soon === [])<p role="status">{{ __('couriers.connect.none', ['search' => $search]) }}</p>@endif
         </div>
         @if ($missing)
             <x-card :title="__('couriers.request.title')">
@@ -35,10 +48,11 @@
             @if ($setup)
                 <div><x-button variant="second" wire:click="leave">{{ __('setup.skip') }}</x-button></div>
             @else
-                <x-button variant="quiet" class="self-start" :href="route('settings')">{{ __('couriers.connect.settings') }}</x-button>
+                <x-button variant="quiet" class="self-start" :href="route('settings.connections')">{{ __('couriers.connect.settings') }}</x-button>
             @endif
         </div>
     @else
+        <x-courier-logo :company="$company" class="h-16! w-32!" />
         <x-heading :title="$courier->name()">
             <p class="text-soft mt-2 flex flex-wrap items-center gap-2">@if ($courier->isSimulated())<x-test-mark />@endif{{ __($courier->isSimulated() ? 'couriers.simulated' : 'couriers.real') }}</p>
         </x-heading>
@@ -95,7 +109,7 @@
             @endif
             <x-button variant="quiet" class="self-start" wire:click="backToList">{{ __('couriers.connect.other') }}</x-button>
             @unless ($setup)
-                <x-button variant="quiet" class="self-start" :href="route('settings')">{{ __('couriers.connect.settings') }}</x-button>
+                <x-button variant="quiet" class="self-start" :href="route('settings.connections')">{{ __('couriers.connect.settings') }}</x-button>
                 @if ($connection)
                     <x-button variant="quiet" class="self-start" data-open="disconnect">{{ __('couriers.disconnect.open') }}</x-button>
                     <x-confirm id="disconnect" :title="__('couriers.disconnect.title', ['name' => $courier->name()])" :text="__('couriers.disconnect.'.($usual ? 'text_usual' : 'text'), ['name' => $courier->name()])">

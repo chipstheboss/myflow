@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Automations\Engine;
 use App\Automations\Templates;
+use App\Couriers\Couriers;
 use App\Couriers\StatusNews;
 use App\Enums\CourierFeature;
 use App\Enums\OrderStatus;
@@ -89,7 +90,7 @@ class ConnectCourierTest extends TestCase
         $page = Livewire::test(ConnectCourier::class)->assertSee('Livreur Démo A')->assertSee('Société Réelle')->assertDontSee('type="password"', false);
         // Simulated ones say so, real ones do not
         $this->assertSame(2, substr_count($page->html(), __('couriers.simulated')));
-        $this->assertSame(1, substr_count($page->html(), __('couriers.real')));
+        $this->assertSame(1 + 2, substr_count($page->html(), __('couriers.real')));
 
         $page->set('search', 'reelle SOC')->assertSee('ne correspond à')->set('search', 'societe REEL')->assertSee('Société Réelle')->assertDontSee('Livreur Démo A');
         $page->set('search', '')->call('choose', 'demo_a')->assertSee('Clé Livreur Démo A')->assertDontSee('Numéro client')->assertSee(__('couriers.fields.key.simulated'));
@@ -97,6 +98,28 @@ class ConnectCourierTest extends TestCase
         $this->open('real')->assertSee(__('couriers.fields.key.help'));
         $this->open('inconnue')->assertNotFound();
         $this->get('/reglages/livreurs/connecter?livreur=inconnue')->assertOk()->assertSee(__('couriers.connect.search'));
+    }
+
+    public function test_every_listed_company_has_a_logo_and_one_that_is_not_ready_asks_for_no_key(): void
+    {
+        $page = Livewire::test(ConnectCourier::class);
+        $names = app(Couriers::class)->real() + Couriers::soon();
+        $this->assertCount(6, $names);
+        foreach ($names as $code => $name) {
+            $this->assertNotNull(Couriers::logo($code), $name);
+            $page->assertSee($name)->assertSee(Couriers::logo($code));
+        }
+        $this->assertNull(Couriers::logo('../favicon'));
+
+        foreach (Couriers::soon() as $code => $name) {
+            $this->assertNotContains($code, Couriers::codes());
+            Livewire::test(ConnectCourier::class)->call('choose', $code)->assertNotFound();
+        }
+        $page->call('askFor', 'forcelog')->assertSee(__('couriers.request.done', ['name' => 'Forcelog']))->call('askFor', 'forcelog');
+        $this->assertSame(['Forcelog'], CourierRequest::pluck('name')->all());
+        Livewire::test(ConnectCourier::class)->call('askFor', 'inconnue')->assertNotFound();
+        $this->newSeller();
+        $this->assertSame(0, CourierRequest::count());
     }
 
     public function test_a_missing_company_is_asked_once(): void
@@ -124,8 +147,8 @@ class ConnectCourierTest extends TestCase
         foreach (['REFUS', 'PANNE', self::KEY] as $key) {
             $page = $this->open('demo_b')->set('access', ['key' => $key, 'customer_number' => '98765432'])->call('check');
         }
-        $page->assertSet('access', ['key' => '', 'customer_number' => ''])->assertSee('••••WXYZ')->assertSee('••••32')->assertSee(__('connections.state_courier.connected'));
-        foreach ([$page->html(), json_encode($page->snapshot), ...array_map(fn ($address) => $this->get($address)->getContent(), ['/', '/reglages', '/reglages/livreurs', '/reglages/livreurs/connecter?livreur=demo_b', '/configuration/3']),
+        $page->assertSet('access', ['public_key' => '', 'key' => '', 'customer_number' => '', 'pickup_city' => ''])->assertSee('••••WXYZ')->assertSee('••••32')->assertSee(__('connections.state_courier.connected'));
+        foreach ([$page->html(), json_encode($page->snapshot), ...array_map(fn ($address) => $this->get($address)->getContent(), ['/', '/reglages', '/reglages/connexions', '/reglages/livreurs', '/reglages/livreurs/connecter?livreur=demo_b', '/configuration/3']),
             DB::table('connections')->value('credentials'), implode($logs), json_encode(Connection::sole())] as $text) {
             $this->assertStringNotContainsString(self::KEY, $text);
             $this->assertStringNotContainsString('98765432', $text);
@@ -197,11 +220,11 @@ class ConnectCourierTest extends TestCase
 
     public function test_the_settings_add_choose_and_list_companies(): void
     {
-        $this->get('/reglages')->assertSee(__('connections.state_courier.none'))->assertDontSee('Livreur Démo A')->assertSee(route('settings.connect'));
+        $this->get('/reglages/connexions')->assertSee(__('connections.state_courier.none'))->assertDontSee('data-connection>', false)->assertSee(route('settings.connect'));
         $this->connect('demo_a');
         $this->connect('demo_b', ['key' => self::KEY, 'customer_number' => '4210']);
         $this->assertSame('demo_a', $this->seller->fresh()->courier);
-        $this->get('/reglages')->assertSee('Livreur Démo A')->assertSee('Livreur Démo B')->assertSee('livreur=demo_b');
+        $this->get('/reglages/connexions')->assertSee('Livreur Démo A')->assertSee('Livreur Démo B')->assertSee('livreur=demo_b');
         $this->open('demo_a')->assertSee(__('couriers.connect.is_usual'));
         $this->open('demo_b')->call('makeUsual')->assertSee(__('couriers.connect.is_usual'));
         $this->assertSame('demo_b', $this->seller->fresh()->courier);
@@ -226,7 +249,7 @@ class ConnectCourierTest extends TestCase
         $this->actingAs($this->seller->fresh());
         $this->get("/suivi/{$order->id}")->assertOk()->assertSee('Livreur Espion')->assertSee('SPY-MF-'.$order->id)->assertSee(OrderStatus::Shipped->label());
         $this->get('/suivi?livreur=spy')->assertSee('EL-1');
-        $this->get('/reglages')->assertDontSee('Livreur Espion');
+        $this->get('/reglages/connexions')->assertDontSee(__('pages.settings.manage', ['name' => 'Livreur Espion']));
 
         // Nothing more is asked, and the next order waits instead of going to the other company.
         $this->travel(1)->days();
@@ -252,8 +275,8 @@ class ConnectCourierTest extends TestCase
     {
         $this->connect('demo_a');
         $this->connect('demo_b', ['key' => self::KEY, 'customer_number' => '4210']);
-        $this->open('demo_b')->assertSee('Les commandes prévues pour Livreur Démo B attendront')->call('disconnect')->assertRedirect(route('settings'));
-        $this->get('/reglages')->assertSee('Livreur Démo B est déconnecté.')->assertSee(__('couriers.disconnect.kept'));
+        $this->open('demo_b')->assertSee('Les commandes prévues pour Livreur Démo B attendront')->call('disconnect')->assertRedirect(route('settings.connections'));
+        $this->get('/reglages/connexions')->assertSee('Livreur Démo B est déconnecté.')->assertSee(__('couriers.disconnect.kept'));
         $this->assertSame('demo_a', $this->seller->fresh()->courier);
     }
 
