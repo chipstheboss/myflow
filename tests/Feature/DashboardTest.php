@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Automations\Templates;
+use App\Enums\OrderStage;
 use App\Enums\OrderStatus;
 use App\Livewire\Orders;
 use App\Models\Alert;
@@ -115,13 +116,14 @@ class DashboardTest extends TestCase
         for ($i = 1; $i <= 4; $i++) {
             $this->order("EL-$i", ['confirmed', 'parcel_created', 'delivered']);
         }
-        $rate = fn (string $name) => preg_match('~data-rate="'.$name.'".*?<p class="[^"]*(?:text-display|text-lead)[^"]*">(.*?)</p>~s', $this->get('/')->getContent(), $m) ? trim($m[1]) : 'missing';
+        $rate = fn (string $name) => preg_match('~data-rate="'.$name.'".*?<p class="[^"]*(?:text-display|text-lead)[^"]*">(.*?)</p>~s', $this->get('/resultats')->getContent(), $m) ? trim($m[1]) : 'missing';
         $this->assertSame([__('figures.nothing'), __('figures.nothing')], [$rate('confirmation'), $rate('delivery')]);
         $this->order('EL-5');
         $this->assertSame([__('figures.percent', ['value' => 80]), __('figures.nothing')], [$rate('confirmation'), $rate('delivery')]);
         $this->order('EL-6', ['confirmed', 'parcel_created', 'returned']);
         $this->assertSame([__('figures.percent', ['value' => 80]), __('figures.percent', ['value' => 20])], [$rate('delivery'), $rate('return')]);
-        $this->get('/')->assertSee('4 livrés sur 5 terminés')->assertSee('5 confirmées sur 6 reçues');
+        $this->get('/resultats')->assertSee('4 livrés sur 5 terminés')->assertSee('5 confirmées sur 6 reçues');
+        $this->get('/')->assertSee('5 confirmées sur 6 reçues');
     }
 
     public function test_cash_counts_only_delivered_orders_not_yet_paid(): void
@@ -152,6 +154,37 @@ class DashboardTest extends TestCase
             $this->get("/?periode=$unknown")->assertOk();
         }
         $this->get('/?periode[]=7')->assertOk();
+        $this->get('/resultats?periode[]=7')->assertOk();
+    }
+
+    public function test_the_numbers_of_the_moment_are_counted_again_in_php(): void
+    {
+        FakeOrders::create($this->seller, 200);
+        $midnight = now('Africa/Casablanca')->startOfDay();
+        foreach (['EL-1' => $midnight->copy()->subSecond(), 'EL-2' => $midnight, 'EL-3' => now()] as $number => $at) {
+            Order::whereKey($this->order($number)->id)->update(['created_at' => $at->copy()->utc()]);
+        }
+        $this->order('EL-T', ['confirmed', 'parcel_created', 'out_for_delivery'], ['isTest' => true]);
+        $real = Order::all()->where('is_test', false);
+        $now = Figures::now();
+        $this->assertSame(2, $now->today);
+        $this->assertSame([$real->filter(fn ($order) => $order->created_at->gte($midnight))->count(), $real->whereIn('status', OrderStage::Delivery->statuses())->count(), $real->where('status', OrderStatus::Refused)->count()],
+            [$now->today, $now->delivering, $now->failed]);
+        $this->get('/')->assertSee(trans_choice('pages.home.delivering.2', $now->failed));
+    }
+
+    public function test_a_customer_silent_for_a_day_is_shown_and_the_order_does_not_change(): void
+    {
+        $order = $this->order('EL-1', ['awaiting_reply']);
+        $this->travel(ToDo::WAITING_HOURS * 60 - 1)->minutes();
+        $this->assertArrayNotHasKey('waiting', ToDo::groups());
+        $this->travel(1)->minutes();
+        $this->assertSame('EL-1', ToDo::groups()['waiting']['items'][0]['order']->number);
+        $this->get('/')->assertSee(__('todo.groups.waiting'))->assertSee('Aucune réponse depuis plus de 24 heures.');
+        $this->assertSame(OrderStatus::AwaitingReply, $order->fresh()->status);
+        [$other] = $this->shop();
+        $this->actingAs($other)->get('/')->assertDontSee('EL-1');
+        $this->assertSame([], ToDo::groups());
     }
 
     /** The same figures counted a second time, one order after the other, without the database's help. */
@@ -226,7 +259,7 @@ class DashboardTest extends TestCase
         $order = Order::where('status', 'delivered')->first();
         $this->get('/');
         $slow = [];
-        foreach (['/', '/?periode=tout', '/suivi', '/suivi?page=40', '/suivi?q=amina', '/suivi?ville=casablanca&statut=delivered', "/suivi/{$order->id}"] as $address) {
+        foreach (['/', '/?periode=tout', '/resultats?periode=tout', '/suivi?vue=etapes', '/suivi', '/suivi?page=40', '/suivi?q=amina', '/suivi?ville=casablanca&statut=delivered', "/suivi/{$order->id}"] as $address) {
             DB::flushQueryLog();
             DB::enableQueryLog();
             $start = hrtime(true);
@@ -268,6 +301,8 @@ class DashboardTest extends TestCase
         $this->assertSame([], ToDo::groups());
         $this->assertTrue(Figures::none());
         $this->assertSame([0, '0'], [Figures::cash()->orders, Figures::cash()->total]);
+        $this->assertSame([0, 0, 0], array_values((array) Figures::now()));
+        $this->get('/resultats')->assertSee(__('figures.nothing_text'))->assertDontSee('Secret');
         $this->get('/?periode=tout')->assertSee(__('figures.nothing_text'))->assertDontSee('Secret')->assertDontSee('FAUX-');
 
         // A seller with their own orders, in the same cities and with the same products
@@ -280,6 +315,8 @@ class DashboardTest extends TestCase
         $this->assertSame(1, Automation::count());
         $mine = Order::pluck('number');
         $this->get('/?periode=tout')->assertDontSee('Secr');
+        $this->get('/resultats?periode=tout')->assertDontSee('Secr');
+        $this->get('/suivi?vue=etapes')->assertSee('FAUX-')->assertDontSee('Secr');
         $list = Livewire::test(Orders::class);
         for ($page = 1; $page <= 2; $page++) {
             $list->viewData('orders')->each(fn ($order) => $this->assertTrue($mine->contains($order->number)));

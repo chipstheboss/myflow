@@ -95,7 +95,7 @@
         @if ($connection && ! $checking && ! $form)
             <x-button variant="quiet" class="self-start" wire:click="$set('replacing', true)">{{ __('whatsapp.replace') }}</x-button>
         @endif
-        <x-button variant="quiet" class="self-start" :href="route('settings')">{{ __('couriers.connect.settings') }}</x-button>
+        <x-button variant="quiet" class="self-start" :href="route('settings.connections')">{{ __('couriers.connect.settings') }}</x-button>
         @if ($connection)
             <x-button variant="quiet" class="self-start" data-open="disconnect">{{ __('whatsapp.disconnect.open') }}</x-button>
             <x-confirm id="disconnect" :title="__('whatsapp.disconnect.title')" :text="__($connection->live_since ? 'whatsapp.disconnect.text' : 'whatsapp.disconnect.text_early')">

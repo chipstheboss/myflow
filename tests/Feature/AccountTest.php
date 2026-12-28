@@ -57,7 +57,7 @@ class AccountTest extends TestCase
 
     public function test_visitors_must_log_in(): void
     {
-        $this->get('/')->assertRedirect('/connexion');
+        $this->get('/suivi')->assertRedirect('/connexion');
         $this->get('/configuration')->assertRedirect('/connexion');
     }
 }

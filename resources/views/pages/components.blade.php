@@ -1,12 +1,12 @@
 {{-- Development only: see routes/web.php. --}}
-@php($part = 'text-title mb-4 font-bold tracking-tight')
+@php($part = 'text-title mb-4 font-semibold tracking-tight')
 <x-layout nav :title="__('gallery.title')">
     <x-heading :title="__('gallery.title')" :intro="__('gallery.intro')" />
 
     <section>
         <h2 class="{{ $part }}">{{ __('gallery.colors') }}</h2>
         <ul class="grid grid-cols-3 gap-2 sm:grid-cols-6">
-            @foreach (['bg-ink text-white', 'bg-brand text-white', 'bg-sun text-ink', 'bg-ok text-white', 'bg-bad text-white', 'bg-card text-ink border border-line', 'bg-page text-soft border border-line', 'bg-brand-pale text-brand-dark', 'bg-sun-pale text-sun-dark', 'bg-ok-pale text-ok', 'bg-bad-pale text-bad', 'bg-card text-soft border border-line'] as $color)
+            @foreach (['bg-ink text-white', 'bg-brand text-white', 'bg-wait text-white', 'bg-ok text-white', 'bg-bad text-white', 'bg-card text-ink border border-line', 'bg-page text-soft border border-line', 'bg-brand-pale text-brand-dark', 'bg-wait-pale text-wait', 'bg-ok-pale text-ok', 'bg-bad-pale text-bad', 'bg-card text-soft border border-line'] as $color)
                 <li class="rounded-control text-lead flex h-16 items-center justify-center font-semibold {{ $color }}">Aa</li>
             @endforeach
         </ul>
@@ -15,7 +15,7 @@
     <section>
         <h2 class="{{ $part }}">{{ __('gallery.texts') }}</h2>
         <x-card class="flex flex-col gap-3">
-            @foreach (['display' => 'text-display font-bold tracking-tight', 'title' => 'text-title font-bold tracking-tight', 'lead' => 'text-lead font-semibold', 'body' => 'text-body', 'small' => 'text-small text-soft'] as $key => $class)
+            @foreach (['display' => 'text-display font-bold tracking-tight', 'title' => 'text-title font-semibold tracking-tight', 'lead' => 'text-lead font-semibold', 'body' => 'text-body', 'small' => 'text-small text-soft'] as $key => $class)
                 <p class="{{ $class }}">{{ __("gallery.text_sizes.$key") }}</p>
             @endforeach
         </x-card>

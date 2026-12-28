@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('components.layout')]
+#[Layout('components.layout', ['split' => 'seller'])]
 class Register extends Component
 {
     public string $name = '';

@@ -2,7 +2,7 @@
     <div>
         <x-button variant="quiet" :href="route('automations.edit', $automation->id)">{{ __('test.back') }}</x-button>
         <x-heading :title="__('test.title')"><p class="mt-1 font-semibold wrap-anywhere">{{ $automation->title() }}</p></x-heading>
-        <p class="bg-sun-pale text-sun-dark rounded-control mt-4 px-4 py-3"><x-test-mark /> {{ __('test.safe') }}</p>
+        <p class="bg-brand-pale text-ink rounded-control mt-4 px-4 py-3"><x-test-mark /> {{ __('test.safe') }}</p>
         @if ($order === null && $automation->active && $automation->draft !== null)
             <p class="text-soft mt-3">{{ __('test.pending') }}</p>
         @endif

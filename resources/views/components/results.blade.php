@@ -1,7 +1,7 @@
 {{-- The same few numbers for each company, city, product or automation. rows: name => [words => value or null] --}}
-@props(['title', 'rows', 'note' => null])
+@props(['title', 'rows', 'note' => null, 'level' => 3])
 <x-card data-results>
-    <h3 class="text-lead font-semibold">{{ $title }}</h3>
+    <h{{ $level }} class="text-lead font-semibold">{{ $title }}</h{{ $level }}>
     @if ($note)<p class="text-soft text-small mt-1">{{ $note }}</p>@endif
     @if ($rows === [])
         <p class="text-soft mt-3 font-medium">{{ __('figures.nothing') }}</p>

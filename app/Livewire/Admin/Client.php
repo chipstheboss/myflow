@@ -12,7 +12,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /** One client. The only admin page with a customer's name and city, never their phone, address or messages. */
-#[Layout('components.layout', ['wide' => true])]
+#[Layout('components.layout', ['nav' => 'admin', 'wide' => true])]
 class Client extends Component
 {
     use BlocksClients, HandlesErrors;

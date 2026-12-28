@@ -43,7 +43,7 @@ async function speed(page, address) {
 }
 
 async function phone() {
-    const width = 360;
+    const width = 375;
     const { page, email } = await open('suivi-tel', { viewport: { width, height: 780 }, hasTouch: true, isMobile: true });
     const shot = (name) => check(page, name, width, 'suivi');
     await fill(email);
@@ -53,6 +53,17 @@ async function phone() {
     assert.equal(await page.locator('[data-cards] > li').count(), 20);
     assert.ok(!(await page.locator('[data-table]').isVisible()), 'cards on a phone');
     await shot('liste');
+    await page.locator('[data-stages] button', { hasText: 'En attente de réponse' }).tap();
+    await page.waitForURL(/etape=attente/);
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-cards] [data-status]')].every((e) => ['awaiting_reply', 'to_call'].includes(e.dataset.status)));
+    await page.locator('[data-stages] button', { hasText: 'Toutes' }).tap();
+    await page.getByText('1 000 commandes').waitFor();
+    await page.getByRole('button', { name: 'Par étape' }).tap();
+    await page.locator('[data-board]').waitFor();
+    assert.equal(await page.locator('[data-stage]').count(), 6);
+    await shot('etapes');
+    await page.getByRole('button', { name: 'Liste' }).tap();
+    await page.locator('[data-cards]').waitFor();
     await page.getByRole('button', { name: 'Suivant' }).tap();
     await page.getByText('Page 2 sur 50').waitFor();
     await page.getByLabel('Chercher une commande').fill('helene');
@@ -60,11 +71,11 @@ async function phone() {
     await page.getByLabel('Chercher une commande').fill('');
     await page.getByText('1 000 commandes').waitFor();
     await page.locator('summary', { hasText: 'Filtrer' }).tap();
-    for (const [status, words] of [['returned', 'Retournée'], ['cancelled', 'Annulée'], ['refused', 'Échouée']]) {
+    for (const [status, words] of [['returned', 'Retournée'], ['cancelled', 'Annulée'], ['refused', 'Livraison échouée']]) {
         await page.getByLabel('Statut').selectOption(status);
-        await page.locator(`[data-cards] [data-key=${status}]`).first().waitFor();
-        await page.waitForFunction((s) => [...document.querySelectorAll('[data-cards] [data-journey]')].every((e) => e.querySelector(`[data-key=${s}]`)), status);
-        assert.match(await page.locator(`[data-cards] [data-key=${status}]`).first().innerText(), new RegExp(words));
+        await page.locator(`[data-cards] [data-status=${status}]`).first().waitFor();
+        await page.waitForFunction((s) => [...document.querySelectorAll('[data-cards] [data-status]')].every((e) => e.dataset.status === s), status);
+        assert.match(await page.locator(`[data-cards] [data-status=${status}]`).first().innerText(), new RegExp(words));
         await shot(`fin-${status}`);
     }
     await page.getByLabel('Chercher une commande').fill('personne');
@@ -73,14 +84,17 @@ async function phone() {
     await page.getByRole('button', { name: 'Tout effacer' }).tap();
     await page.getByText('1 000 commandes').waitFor();
 
-    // Money, from the home page to the list
+    // Money, from the results to the list
     await page.goto('/');
     await shot('accueil');
+    await page.getByRole('link', { name: 'Voir tous mes résultats' }).tap();
+    await page.waitForURL(/resultats/);
+    await shot('resultats');
     const due = await page.locator('[data-cash]').innerText();
     await page.getByRole('link', { name: 'Voir et noter l’argent reçu' }).tap();
     await page.getByRole('button', { name: /J’ai reçu l’argent/ }).first().tap();
     await page.getByText('l’argent est noté comme reçu').waitFor();
-    await page.goto('/');
+    await page.goto('/resultats');
     assert.notEqual(await page.locator('[data-cash]').innerText(), due);
 
     await page.goto('/suivi?statut=returned');
@@ -102,6 +116,23 @@ async function computer() {
     assert.ok(!(await page.locator('[data-cards]').isVisible()), 'a table on a computer');
     assert.equal(await page.locator('[data-table] tbody tr').count(), 20);
     await shot('tableau');
+    // The board: from one column to all its orders
+    for (const size of [1440, 1280, 768]) {
+        await page.setViewportSize({ width: size, height: 900 });
+        await page.goto('/suivi?vue=etapes');
+        await page.locator('[data-board]').waitFor();
+        await check(page, 'etapes', size, 'suivi');
+    }
+    await page.locator('[data-stage=livree]').getByRole('button', { name: /^Voir les/ }).click();
+    await page.waitForURL(/etape=livree/);
+    await page.goto('/suivi');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await check(page, 'tableau', 1440, 'suivi');
+    await page.goto('/');
+    await check(page, 'accueil', 1440, 'suivi');
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await check(page, 'accueil', 768, 'suivi');
+    await page.goto('/suivi');
     await page.setViewportSize({ width: 1024, height: 800 });
     await check(page, 'tableau', 1024, 'suivi');
     await page.setViewportSize({ width: 768, height: 1024 });
@@ -118,6 +149,7 @@ async function computer() {
     await page.waitForFunction(() => document.querySelector('#ville')?.value === 'fes');
     await page.goto('/');
     await shot('accueil');
+    await page.goto('/resultats');
     await page.getByRole('link', { name: '7 jours' }).click();
     await page.waitForURL(/periode=7/);
     await page.getByText('Pas encore de données').first().waitFor();

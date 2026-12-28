@@ -8,8 +8,8 @@ return [
     'connected' => ':name est connectée.',
     'connected_note' => [
         'Sends' => 'Vos nouvelles commandes arriveront toutes seules.',
-        'File' => 'Envoyez votre fichier quand vous voulez, depuis Suivi.',
-        'ByHand' => 'Ajoutez vos commandes quand vous voulez, depuis Suivi.',
+        'File' => 'Envoyez votre fichier quand vous voulez, depuis Commandes.',
+        'ByHand' => 'Ajoutez vos commandes quand vous voulez, depuis Commandes.',
         'simulated' => 'Cette boutique est fausse : ses commandes aussi.',
     ],
     'choose' => [
@@ -27,7 +27,7 @@ return [
         'done' => 'Votre demande pour :name est enregistrée.',
         'next' => 'Nous ne pouvons pas encore promettre de date. En attendant, envoyez vos commandes dans un fichier ou ajoutez-les à la main.',
     ],
-    'test_sent' => 'Une fausse commande arrive. Elle sera dans Suivi dans un instant.',
+    'test_sent' => 'Une fausse commande arrive. Elle sera dans Commandes dans un instant.',
     'test_order' => 'Passer une fausse commande',
     'name' => 'Nom de la boutique dans MyFlow',
     'name_help' => 'Pour la reconnaître. Vos clients ne le voient pas.',
@@ -48,7 +48,7 @@ return [
         'text' => 'Reprenez les commandes des 30 derniers jours. Celles qui sont déjà ici ne changent pas.',
         'only' => 'Les ajouter sans rien envoyer',
         'start' => 'Les ajouter et lancer mes automatisations',
-        'started' => 'Vos commandes arrivent. Elles seront dans Suivi dans un instant.',
+        'started' => 'Vos commandes arrivent. Elles seront dans Commandes dans un instant.',
     ],
     'disconnect' => [
         'text' => 'Plus aucune commande n’arrivera de cette boutique. Celles déjà reçues restent dans votre suivi et continuent.',
@@ -64,6 +64,7 @@ return [
     ],
     'new' => [
         'open' => 'Ajouter une commande',
+        'short' => 'Ajouter',
         'title' => 'Nouvelle commande',
         'intro' => 'Pour une commande reçue par téléphone ou par message.',
         'order' => 'Commande',

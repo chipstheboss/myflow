@@ -9,7 +9,7 @@
     <span @class([
         'relative flex size-8 shrink-0 items-center justify-center rounded-full',
         'bg-brand text-white' => $state === 'done',
-        'bg-sun text-ink ring-sun-pale ring-4' => $state === 'current',
+        'border-brand bg-brand-pale text-brand ring-brand-pale border-2 ring-4' => $state === 'current',
         'bg-bad text-white' => $state === 'problem',
         'bg-ink text-white' => $state === 'ended',
         'border-edge bg-card text-soft border-2 border-dotted' => $state === 'next',

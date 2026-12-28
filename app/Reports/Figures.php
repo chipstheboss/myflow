@@ -50,6 +50,15 @@ final class Figures
         return $this->orders()->selectRaw('count(*) AS received, count(confirmed_at) AS confirmed, '.self::OUTCOMES)->toBase()->first();
     }
 
+    /** Whatever the period: what arrived today, and what the delivery companies have now. */
+    public static function now(): object
+    {
+        $today = now(config('myflow.timezone'))->startOfDay()->utc();
+
+        return self::real()->selectRaw('count(*) FILTER (WHERE created_at >= ?) AS today', [$today])
+            ->selectRaw("count(*) FILTER (WHERE status IN ('shipped', 'out_for_delivery', 'refused')) AS delivering, count(*) FILTER (WHERE status = 'refused') AS failed")->toBase()->first();
+    }
+
     /** Whatever the period: money does not become less due with time. */
     public static function cash(): object
     {

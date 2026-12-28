@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Couriers\Couriers;
+use App\Enums\OrderStage;
 use App\Enums\OrderStatus;
 use App\Models\Connection;
 use App\Models\Order;
@@ -10,12 +11,14 @@ use App\Models\Parcel;
 use App\Services\OrderFlow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-/** The main screen: every order and where it is. The filters are in the address, so other pages can link to them. */
+/** The main screen: every order, in a list or by stage. The filters are in the address, so other pages can link to them. */
 #[Layout('components.layout', ['nav' => true, 'wide' => true])]
 class Orders extends Component
 {
@@ -23,10 +26,21 @@ class Orders extends Component
 
     public const PER_PAGE = 20;
 
+    /** Orders in each column of the board. The list shows the others. */
+    public const PER_STAGE = 6;
+
     private const FILTERS = ['du', 'au', 'statut', 'boutique', 'ville', 'livreur', 'argent'];
 
     #[Url(except: '')]
     public string $q = '';
+
+    /** A stage groups several statuses: see OrderStage. */
+    #[Url(except: '')]
+    public string $etape = '';
+
+    /** "etapes" for the board */
+    #[Url(except: '')]
+    public string $vue = '';
 
     #[Url(except: '')]
     public string $du = '';
@@ -60,7 +74,7 @@ class Orders extends Component
 
     public function clear(): void
     {
-        $this->reset('q', 'news', ...self::FILTERS);
+        $this->reset('q', 'news', 'etape', ...self::FILTERS);
         $this->resetPage();
     }
 
@@ -74,11 +88,11 @@ class Orders extends Component
 
     public function render()
     {
-        $orders = $this->filtered()->with('parcel')->latest('created_at')->latest('id')->paginate(self::PER_PAGE);
+        $orders = $this->page();
         // The last order of the last page has just left the list.
         if ($orders->isEmpty() && $orders->currentPage() > 1) {
             $this->setPage($orders->lastPage());
-            $orders = $this->filtered()->with('parcel')->latest('created_at')->latest('id')->paginate(self::PER_PAGE);
+            $orders = $this->page();
         }
         $couriers = app(Couriers::class);
         $active = count(array_filter(self::FILTERS, fn ($filter) => $this->$filter !== ''));
@@ -86,7 +100,9 @@ class Orders extends Component
         return view('livewire.orders', [
             'orders' => $orders,
             'active' => $active,
-            'empty' => $orders->isEmpty() && $active === 0 && trim($this->q) === '',
+            'empty' => $orders->isEmpty() && $active === 0 && $this->etape === '' && trim($this->q) === '',
+            'counts' => $counts = $this->counts(),
+            'board' => $this->vue === 'etapes' ? $this->board($counts) : null,
             'store' => Connection::mainStore(),
             'file' => Connection::fileStore(),
             'stores' => Connection::stores()->mapWithKeys(fn (Connection $store) => [$store->id => $store->name()])->all(),
@@ -96,6 +112,33 @@ class Orders extends Component
                 ->orderBy('name')->toBase()->pluck('name', 'city_key')->all(),
             'statuses' => collect(OrderStatus::cases())->mapWithKeys(fn ($status) => [$status->value => $status->label()])->all(),
         ])->title(__('pages.orders.title'));
+    }
+
+    private function page(): LengthAwarePaginator
+    {
+        return $this->filtered()->when($this->etape !== '', fn ($query) => $query->whereIn('status', OrderStage::tryFrom($this->etape)?->statuses() ?? []))
+            ->with('parcel')->withLastAction()->latest('created_at')->latest('id')->paginate(self::PER_PAGE);
+    }
+
+    /** @return array<string, int> how many orders each stage has, with the other filters */
+    private function counts(): array
+    {
+        $found = $this->filtered()->groupBy('status')->selectRaw('status, count(*) AS total')->toBase()->pluck('total', 'status');
+
+        return collect(OrderStage::cases())->mapWithKeys(fn (OrderStage $stage) => [
+            $stage->value => (int) collect($stage->statuses())->sum(fn (OrderStatus $status) => $found[$status->value] ?? 0),
+        ])->all();
+    }
+
+    /**
+     * @param  array<string, int>  $counts
+     * @return array<string, Collection<int, Order>>
+     */
+    private function board(array $counts): array
+    {
+        return collect(OrderStage::cases())->mapWithKeys(fn (OrderStage $stage) => [$stage->value => $counts[$stage->value] === 0 ? new Collection
+            : $this->filtered()->whereIn('status', $stage->statuses())->withLastAction()
+                ->orderBy('status_changed_at', $stage->isOver() ? 'desc' : 'asc')->orderBy('id')->limit(self::PER_STAGE)->get()])->all();
     }
 
     private function filtered(): Builder

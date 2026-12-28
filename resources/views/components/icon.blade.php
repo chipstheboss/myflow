@@ -19,6 +19,14 @@
     'up' => '<path d="m6 15 6-6 6 6"/>',
     'down' => '<path d="m6 9 6 6 6-6"/>',
     'grip' => '<path d="M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01"/>',
+    'list' => '<path d="M8 7h12M8 12h12M8 17h12M4 7v.01M4 12v.01M4 17v.01"/>',
+    'board' => '<path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v11h-4z"/>',
+    'chart' => '<path d="M4 20h16M7 16v-4M12 16V6M17 16v-7"/>',
+    'link' => '<path d="M9 15l6-6"/><path d="M11 7l1.5-1.5a4 4 0 0 1 6 6L17 13"/><path d="M13 17l-1.5 1.5a4 4 0 0 1-6-6L7 11"/>',
+    'more' => '<path stroke-width="3" d="M5 12v.01M12 12v.01M19 12v.01"/>',
+    'plus' => '<path d="M12 5v14M5 12h14"/>',
+    'users' => '<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M16 5.5a3 3 0 0 1 0 5M18 14a6 6 0 0 1 3 5"/>',
+    'exit' => '<path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4M19 12H9"/>',
     'off' => '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>',
 ])
 <svg {{ $attributes->class('size-6 shrink-0') }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $paths[$name] !!}</svg>

@@ -7,6 +7,7 @@ use App\Automations\Templates;
 use App\Couriers\CreatedParcel;
 use App\Couriers\StatusNews;
 use App\Enums\CourierFeature;
+use App\Enums\OrderStage;
 use App\Enums\OrderStatus;
 use App\Enums\ParcelStatus;
 use App\Exceptions\NoAnswer;
@@ -243,6 +244,41 @@ class TrackingTest extends TestCase
         $this->assertSame([], $this->numbers(['statut' => 'x']));
         $this->assertCount(4, $this->numbers(['du' => '2027-02-31', 'au' => 'demain']));
         $this->get('/suivi?q[]=a&page=zzz')->assertOk();
+    }
+
+    public function test_every_status_is_in_one_stage_and_the_board_shows_them(): void
+    {
+        $statuses = array_merge(...array_map(fn ($stage) => $stage->statuses(), OrderStage::cases()));
+        $this->assertEqualsCanonicalizing(OrderStatus::cases(), $statuses);
+        foreach (OrderStage::cases() as $stage) {
+            $this->assertNotSame('', $stage->label());
+        }
+
+        FakeOrders::create($this->seller, 100);
+        $all = Order::all();
+        $page = Livewire::withQueryParams(['vue' => 'etapes'])->test(Orders::class);
+        foreach (OrderStage::cases() as $stage) {
+            $here = $all->whereIn('status', $stage->statuses());
+            $this->assertSame($here->count(), $page->viewData('counts')[$stage->value]);
+            $shown = $page->viewData('board')[$stage->value];
+            $this->assertCount(min(Orders::PER_STAGE, $here->count()), $shown);
+            $this->assertTrue($shown->every(fn ($order) => in_array($order->status, $stage->statuses(), true)));
+            $this->assertCount(min(100, $here->count()), collect(Livewire::withQueryParams(['etape' => $stage->value])->test(Orders::class)->viewData('orders')->total() === $here->count() ? $here : []));
+        }
+        // The other filters count too, and something unreadable in the address never breaks the page
+        $page->set('ville', 'rabat');
+        $this->assertSame($all->where('city_key', 'rabat')->count(), array_sum($page->viewData('counts')));
+        $this->get('/suivi?etape=x')->assertOk()->assertSee(__('tracking.none_title'));
+        $this->get('/suivi?vue=x&etape[]=a')->assertOk();
+    }
+
+    public function test_the_list_shows_when_something_last_happened(): void
+    {
+        $order = $this->order('EL-1');
+        $this->travel(3)->days();
+        $this->get('/suivi')->assertSee('il y a 3');
+        $order->steps()->create(['type' => 'customer_wrote', 'source' => 'customer']);
+        $this->get('/suivi')->assertSee(__('tracking.now'))->assertDontSee('il y a 3');
     }
 
     public function test_pages_of_twenty_and_money_received_from_the_list(): void

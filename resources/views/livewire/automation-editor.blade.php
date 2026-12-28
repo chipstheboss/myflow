@@ -17,8 +17,8 @@
     </x-card>
 
     @if ($automation->active && $changed)
-        <section class="bg-sun-pale rounded-card p-card">
-            <p class="text-sun-dark font-semibold">{{ __('editor.pending_title') }}</p>
+        <section class="bg-wait-pale rounded-card p-card">
+            <p class="text-wait font-semibold">{{ __('editor.pending_title') }}</p>
             <p class="mt-1">{{ __('editor.pending_text') }}</p>
         </section>
     @endif

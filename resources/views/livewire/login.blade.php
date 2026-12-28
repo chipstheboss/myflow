@@ -1,4 +1,4 @@
-<div class="gap-section flex flex-1 flex-col pt-4">
+<div class="gap-section flex flex-col py-6">
     <x-heading :title="__('auth.login.heading')" />
     @if (session('blocked'))<x-message tone="bad" :title="__('auth.blocked')" />@endif
     <form wire:submit="save" class="flex flex-col gap-5" novalidate>

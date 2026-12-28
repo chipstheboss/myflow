@@ -88,7 +88,7 @@ class ConnectWhatsapp extends Component
         $connection->disconnect();
         session()->flash('success', __('whatsapp.disconnect.done'));
 
-        return $this->redirectRoute('settings');
+        return $this->redirectRoute('settings.connections');
     }
 
     public function render(WhatsappTemplates $templates)

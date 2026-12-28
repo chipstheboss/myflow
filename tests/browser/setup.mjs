@@ -140,7 +140,7 @@ try {
     await page.getByRole('link', { name: 'Continuer plus tard' }).tap();
     await see('Vous en êtes à l’étape 2 sur 5');
     await check('accueil-reprendre');
-    await page.getByRole('link', { name: 'Réglages' }).tap();
+    await tap('Plus');
     await tap('Se déconnecter');
     await page.getByLabel('Adresse e-mail').fill(email);
     await page.getByLabel('Mot de passe').fill('mot-de-passe-essai');
@@ -246,7 +246,7 @@ try {
     await page.getByRole('link', { name: 'Aller à l’accueil' }).tap();
 
     // The settings: the key is half hidden, then replaced, and the company disconnected and connected again
-    await page.getByRole('link', { name: 'Réglages' }).tap();
+    await page.getByRole('link', { name: 'Connexions' }).tap();
     await page.getByRole('link', { name: 'Gérer Livreur Démo A' }).waitFor();
     await check('reglages');
     await page.getByRole('link', { name: 'Gérer Livreur Démo A' }).tap();
@@ -264,11 +264,15 @@ try {
     await tap('Oui, déconnecter');
     await see('Livreur Démo A est déconnecté.');
     await check('reglages-deconnecte');
-    await page.getByRole('link', { name: 'Ajouter un livreur' }).tap();
-    await page.getByRole('button', { name: /Livreur Démo A/ }).tap();
-    await page.getByLabel('Clé Livreur Démo A').fill(newCourierKey);
-    await tap('Vérifier');
-    await see('C’est votre livreur habituel.');
+    // Connected again from Connexions itself: paste, choose, save
+    await page.getByLabel('Clé de votre livreur').fill(newCourierKey);
+    await page.getByLabel('Votre société de livraison').selectOption('demo_a');
+    await page.getByLabel('Clé Livreur Démo A').waitFor();
+    assert.equal(await page.getByLabel('Clé Livreur Démo A').inputValue(), newCourierKey, 'the key pasted first is lost');
+    await check('connexions-livreur-cle');
+    await tap('Enregistrer');
+    await see('Habituel');
+    await see('••••NEUF');
     await page.goto('/');
 
     // The automation is really on: a new order from the store is handled by the worker
@@ -276,7 +280,7 @@ try {
     await page.reload();
     await check('accueil-nouvelle-commande');
     // The page gives the time in Morocco. Customers receive nothing from 21:00 to 09:00: the message waits for the morning.
-    await page.getByRole('link', { name: `EL-${run}-2` }).first().click();
+    await page.getByRole('listitem').filter({ hasText: `EL-${run}-2` }).getByRole('link').first().click();
     const hour = Number((await page.getByText(/\d{2}:\d{2} : Commande reçue/).first().innerText()).match(/(\d{2}):\d{2} :/)[1]);
     await see(hour >= 21 || hour < 9 ? /La suite est prévue le .* à 09:00/ : 'Attend la réponse du client.');
     console.log(`ok a store order at ${hour} h in Morocco`);

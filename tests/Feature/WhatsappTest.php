@@ -155,7 +155,7 @@ class WhatsappTest extends TestCase
         $this->assertSame('1158201444', $this->metaVisits($connection)->assertOk()->getContent());
         $this->assertTrue($connection->refresh()->usable());
         $page->call('look')->assertSee(__('whatsapp.texts.none'));
-        $this->get(route('settings'))->assertOk()->assertSee(__('pages.settings.manage', ['name' => 'WhatsApp']));
+        $this->get(route('settings.connections'))->assertOk()->assertSee(__('pages.settings.manage', ['name' => 'WhatsApp']));
     }
 
     public function test_each_refusal_says_what_to_do(): void
@@ -396,7 +396,7 @@ class WhatsappTest extends TestCase
         $this->assertSame(0, $this->sentRequests());
 
         // Disconnected: a real order waits instead of pretending.
-        Livewire::test(ConnectWhatsapp::class)->call('disconnect')->assertRedirect(route('settings'));
+        Livewire::test(ConnectWhatsapp::class)->call('disconnect')->assertRedirect(route('settings.connections'));
         $this->order('AT-9');
         $this->assertSame('whatsapp_missing', AutomationRun::latest('id')->first()->reason);
         $this->assertSame(0, $this->sentRequests());

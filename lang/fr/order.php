@@ -2,7 +2,8 @@
 
 return [
     'title' => 'Commande :number',
-    'back' => 'Retour au suivi',
+    'back' => 'Retour aux commandes',
+    'see' => 'Voir la commande',
     'confirm' => 'Confirmer la commande',
     'confirm_title' => 'Le client a dit oui ?',
     'confirm_text' => 'Vos automatisations continuent comme si le client avait répondu oui. Le colis peut partir tout de suite.',

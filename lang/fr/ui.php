@@ -14,10 +14,12 @@ return [
     'nav' => [
         'label' => 'Menu principal',
         'home' => 'Accueil',
-        'orders' => 'Suivi',
+        'orders' => 'Commandes',
         'automations' => 'Automatisations',
         'messages' => 'Messages',
-        'settings' => 'Réglages',
+        'connections' => 'Connexions',
+        'settings' => 'Paramètres',
+        'more' => 'Plus',
     ],
     'journey' => [
         'label' => 'Parcours de la commande',
@@ -45,4 +47,17 @@ return [
         503 => ['MyFlow revient bientôt', 'Nous faisons une mise à jour. Réessayez dans quelques minutes.'],
     ],
     'back_home' => 'Revenir à l’accueil',
+    'entry' => [
+        'back' => 'Retour au site',
+        'seller' => [
+            'title' => 'Vos commandes avancent. Vous savez toujours où elles en sont.',
+            'cards' => [['message', 'Commande confirmée', 'Le client a répondu « Oui, je confirme »'], ['box', 'Colis préparé', 'Demandé à votre livreur'], ['home', 'Commande livrée', '249,00 DH à recevoir']],
+            'note' => 'Les commandes montrées ici sont des exemples.',
+        ],
+        'admin' => [
+            'title' => 'Tous les clients de MyFlow, et ce qui les bloque.',
+            'cards' => [['users', 'Clients', 'Leur configuration et leurs commandes'], ['alert', 'Erreurs', 'Ce qui s’est passé et quoi faire'], ['check', 'Problème résolu', 'Chaque action est gardée']],
+            'note' => 'Cet espace est réservé à l’équipe de MyFlow.',
+        ],
+    ],
 ];

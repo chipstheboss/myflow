@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('components.layout')]
+#[Layout('components.layout', ['split' => 'seller'])]
 class Login extends Component
 {
     public string $email = '';

@@ -10,7 +10,7 @@
             <span @class([
                 'flex size-7 items-center justify-center rounded-full',
                 'bg-brand text-white' => $stop['state'] === 'done',
-                'bg-sun text-ink' => $stop['state'] === 'current',
+                'border-brand bg-brand-pale text-brand border-2' => $stop['state'] === 'current',
                 'bg-bad text-white' => $stop['state'] === 'problem',
                 'bg-ink text-white' => $stop['state'] === 'ended',
                 'border-edge bg-card text-soft border-2 border-dotted' => $stop['state'] === 'next',

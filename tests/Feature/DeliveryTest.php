@@ -451,7 +451,7 @@ class DeliveryTest extends TestCase
         $first = $this->confirmed('EL-1', ['city' => 'Casablanca']);
         $this->assertSame([[], 'blocked'], [$spy->made, AutomationRun::sole()->status->value]);
         $this->get('/')->assertSee('Livreur Espion ne reconnaît pas la ville')->assertSee(__('alerts.links.city_unknown'));
-        $this->get('/reglages')->assertSee('(1)');
+        $this->get('/reglages/connexions')->assertSee('(1)');
 
         $id = CourierCity::sole()->id;
         $page = Livewire::test(CourierCities::class)->assertSee('Casablanca')->assertSee('Grand Casa');
@@ -500,7 +500,7 @@ class DeliveryTest extends TestCase
         $this->get('/reglages/livreurs/connecter?livreur=company_c')->assertSee('Clé Livreur C');
         Livewire::test(ConnectCourier::class)->call('choose', 'company_c')->set('access.key', 'cle-c')->call('check');
         $this->work();
-        $this->get('/reglages')->assertSee('Livreur C');
+        $this->get('/reglages/connexions')->assertSee('Livreur C');
         $this->get('/reglages/livreurs')->assertSee('Livreur C');
         $order = $this->confirmed(with: ['city' => 'Village sans liste']);
         $this->assertSame([[], 'Confirmée'], [$c->requests, $order->status->label()], 'nobody recognises this city yet');
@@ -629,7 +629,7 @@ class DeliveryTest extends TestCase
 
         $this->seller = $this->newSeller();
         $mine = $this->connect('demo_a', ['key' => 'cle-du-voisin']);
-        foreach (['/', '/reglages', '/reglages/livreurs', '/reglages/villes', '/demonstration', '/configuration/2', '/reglages/livreurs/connecter', '/reglages/livreurs/connecter?livreur=demo_a', '/reglages/livreurs/connecter?livreur=spy'] as $address) {
+        foreach (['/', '/reglages', '/reglages/connexions', '/reglages/livreurs', '/reglages/villes', '/demonstration', '/configuration/2', '/reglages/livreurs/connecter', '/reglages/livreurs/connecter?livreur=demo_a', '/reglages/livreurs/connecter?livreur=spy'] as $address) {
             $this->get($address)->assertOk()->assertDontSee('Secrète')->assertDontSee($demo->tracking_number)->assertDontSee($connection->public_id)->assertDontSee('(1)');
         }
         $this->post(route('demo.move', $demo->id), ['word' => 'PICKED_UP'])->assertNotFound();

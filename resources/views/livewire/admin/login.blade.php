@@ -1,4 +1,4 @@
-<div class="gap-section flex flex-1 flex-col pt-4">
+<div class="gap-section flex flex-col py-6">
     <x-heading :title="__('admin.login.title')" />
     <form wire:submit="save" class="flex flex-col gap-5" novalidate>
         <x-input name="email" wire:model="email" :label="__('auth.email')" type="email" autocomplete="email" autocapitalize="none" />

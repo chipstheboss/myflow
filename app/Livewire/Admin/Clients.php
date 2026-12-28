@@ -13,7 +13,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /** Every client. It counts their orders and never reads a customer's details. */
-#[Layout('components.layout', ['wide' => true])]
+#[Layout('components.layout', ['nav' => 'admin', 'wide' => true])]
 class Clients extends Component
 {
     use BlocksClients, WithPagination;

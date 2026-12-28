@@ -4,7 +4,7 @@
     {{-- A road that has not been travelled yet, with its first stop. --}}
     <div aria-hidden="true" class="mb-5 flex w-full max-w-60 items-center">
         <span class="border-edge flex-1 border-t-2 border-dotted"></span>
-        <span class="bg-sun text-ink ring-sun-pale mx-3 flex size-14 items-center justify-center rounded-full ring-8"><x-icon :name="$icon" class="size-7" /></span>
+        <span class="bg-brand-pale text-brand mx-3 flex size-14 items-center justify-center rounded-full"><x-icon :name="$icon" class="size-7" /></span>
         <span class="border-edge flex-1 border-t-2 border-dotted"></span>
     </div>
     <h{{ $level }} class="text-lead font-semibold">{{ $title }}</h{{ $level }}>

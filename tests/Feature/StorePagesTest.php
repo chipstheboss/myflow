@@ -85,7 +85,7 @@ class StorePagesTest extends TestCase
         foreach (Connection::stores() as $store) {
             $this->get("/reglages/boutiques/$store->id")->assertOk()->assertSee($store->name());
         }
-        $this->get('/reglages')->assertSee('Boutique Essai')->assertSee('Boutique Démo')->assertSee(__('pages.settings.add_store'));
+        $this->get('/reglages/connexions')->assertSee('Boutique Essai')->assertSee('Boutique Démo')->assertSee(__('pages.settings.add_store'));
         Livewire::test(ConnectStore::class)->call('choose', 'autre')->assertNotFound();
     }
 
@@ -163,7 +163,7 @@ class StorePagesTest extends TestCase
     {
         $store = $this->add('custom_site');
         $order = $this->order($store);
-        Livewire::test(ConnectStore::class, ['store' => $store->id])->call('disconnect')->assertRedirect(route('settings'));
+        Livewire::test(ConnectStore::class, ['store' => $store->id])->call('disconnect')->assertRedirect(route('settings.connections'));
         $this->get("/reglages/boutiques/$store->id")->assertNotFound();
         $this->postJson("/boutique/$store->public_id/commandes", [])->assertNotFound();
         $this->get("/suivi/$order->id")->assertOk()->assertSee('Boutique Essai');
@@ -324,7 +324,7 @@ class StorePagesTest extends TestCase
         foreach (["/reglages/boutiques/$site->id", "/reglages/boutiques/$file->id/fichier", "/suivi/$order->id", "/suivi/$order->id?corriger=1"] as $address) {
             $this->get($address)->assertNotFound();
         }
-        $this->get('/reglages')->assertDontSee(route('settings.store', $site->id));
+        $this->get('/reglages/connexions')->assertDontSee(route('settings.store', $site->id));
         $this->get('/reglages/boutiques/ajouter')->assertDontSee($site->public_id);
         $this->get("/suivi?boutique=$site->id")->assertDontSee('EL-1');
         foreach ([[ConnectStore::class, ['store' => $site->id]], [ImportOrders::class, ['store' => $file->id]], [OrderPage::class, ['order' => $order->id]]] as [$page, $with]) {

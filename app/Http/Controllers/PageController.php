@@ -2,44 +2,84 @@
 
 namespace App\Http\Controllers;
 
-use App\Couriers\Couriers;
-use App\Enums\ConnectionKind;
+use App\Enums\ConnectionState;
 use App\Models\Alert;
 use App\Models\Connection;
 use App\Models\CourierCity;
+use App\Models\Message;
 use App\Models\Order;
 use App\Models\OrderStep;
-use App\Models\Seller;
 use App\Reports\Figures;
 use App\Reports\ToDo;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Date;
 
 /** The simple pages of the menu. Every model used here only finds the logged-in seller's data. */
 class PageController
 {
     public function home(Request $request): View
     {
+        $orders = Order::fromStore()->withLastAction()->latest('created_at')->latest('id')->limit(5)->get();
+
+        return view('pages.home', [
+            ...$this->figures($request),
+            'now' => Figures::now(),
+            'seller' => $request->user(),
+            'whatsapp' => $this->whatsapp(),
+            'problems' => ToDo::connections(),
+            'todo' => ToDo::groups(),
+            'orders' => $orders,
+            // The menu leads to all of them: they are spelled out only for someone who is starting.
+            'functions' => $orders->isEmpty() ? $this->functions() : [],
+        ]);
+    }
+
+    public function results(Request $request): View
+    {
+        $figures = $this->figures($request);
+
+        return view('pages.results', [...$figures, 'results' => $figures['figures'] === null ? [] : $this->byKind($figures['figures'])]);
+    }
+
+    /** @return array<string, mixed> what both pages of figures show */
+    private function figures(Request $request): array
+    {
         $period = $request->query('periode');
         $period = is_string($period) && array_key_exists($period, Figures::PERIODS) ? $period : '30';
         $figures = Figures::none() ? null : new Figures($period);
         $cash = $figures === null ? null : Figures::cash();
 
-        return view('pages.home', [
-            'seller' => $request->user(),
-            'problems' => ToDo::connections(),
-            'todo' => ToDo::groups(),
+        return [
             'period' => $period,
             'figures' => $figures,
             'totals' => $figures?->totals(),
             'cash' => $cash,
             'cashTotal' => __('orders.amount', ['total' => number_format((float) $cash?->total, 2, ',', "\u{a0}")]),
             'percent' => $this->percent(...),
-            'results' => $figures === null ? [] : $this->results($figures),
-            'orders' => Order::fromStore()->latest('id')->limit(3)->get(),
-            'functions' => $this->functions(),
-        ]);
+        ];
+    }
+
+    /**
+     * Do messages really leave? Simulated ones do not count.
+     *
+     * @return array{state: string, last: ?CarbonInterface}
+     */
+    private function whatsapp(): array
+    {
+        $connection = Connection::whatsapp();
+        $last = $connection?->live_since === null ? null : Message::where('status', 'sent')->where('updated_at', '>=', $connection->live_since)
+            ->whereRelation('order', fn ($query) => $query->fromStore()->where('is_test', false))->max('updated_at');
+
+        return ['last' => $last === null ? null : Date::parse($last), 'state' => match (true) {
+            ! $connection?->hasAccess() => 'none',
+            $connection->state() === ConnectionState::Problem => 'problem',
+            $connection->live_since === null => 'unfinished',
+            $last === null => 'live_none',
+            default => 'live',
+        }];
     }
 
     /**
@@ -84,7 +124,7 @@ class PageController
     }
 
     /** @return array<string, list<array{string, array<string, ?string>}>> */
-    private function results(Figures $figures): array
+    private function byKind(Figures $figures): array
     {
         $words = __('figures.columns');
         $ends = fn (object $row) => [$words['delivery'] => $this->percent($row->delivered, $row->finished), $words['return'] => $this->percent($row->returned, $row->finished)];
@@ -114,14 +154,13 @@ class PageController
 
     public function settings(Request $request): View
     {
-        /** @var Seller $seller */
-        $seller = $request->user();
+        return view('pages.settings', ['seller' => $request->user()]);
+    }
 
-        return view('pages.settings', [
-            'seller' => $seller,
-            'stores' => Connection::stores()->filter->hasAccess(),
-            // Disconnected ones are kept for their parcels, but no longer listed.
-            'couriers' => Connection::where('kind', ConnectionKind::Courier)->whereIn('company', Couriers::codes())->oldest('id')->get()->filter->hasAccess(),
+    public function connections(): View
+    {
+        // The website and the delivery companies are in Livewire\ConnectKeys.
+        return view('pages.connections', [
             'whatsapp' => Connection::whatsapp(),
             'unknownCities' => CourierCity::whereIn('company', array_keys(Connection::couriersWithCities()))->whereNull('courier_city_id')->count(),
         ]);

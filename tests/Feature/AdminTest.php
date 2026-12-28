@@ -100,7 +100,8 @@ class AdminTest extends TestCase
 
         $this->assertNull(app(Tenant::class)->id());
         $this->assertSame(0, Order::count());
-        $this->get('/')->assertRedirect('/connexion');
+        $this->get('/')->assertViewIs('site.home');
+        $this->get('/suivi')->assertRedirect('/connexion');
     }
 
     public function test_the_admin_sees_the_clients_but_no_customer(): void

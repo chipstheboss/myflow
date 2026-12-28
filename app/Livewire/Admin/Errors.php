@@ -12,7 +12,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /** What goes wrong in every shop. The filters are in the address, so a client's page can link to theirs. */
-#[Layout('components.layout', ['wide' => true])]
+#[Layout('components.layout', ['nav' => 'admin', 'wide' => true])]
 class Errors extends Component
 {
     use HandlesErrors, WithPagination;

@@ -28,7 +28,7 @@
             @if ($setup)
                 <div><x-button variant="second" wire:click="leave">{{ __('setup.skip') }}</x-button></div>
             @else
-                <x-button variant="quiet" class="self-start" :href="route('settings')">{{ __('couriers.connect.settings') }}</x-button>
+                <x-button variant="quiet" class="self-start" :href="route('settings.connections')">{{ __('couriers.connect.settings') }}</x-button>
             @endif
         </div>
     @else
@@ -128,7 +128,7 @@
                 <div><x-button wire:click="leave" :variant="$connected ? 'main' : 'second'">{{ $connected ? __('setup.continue') : __('setup.skip') }}</x-button></div>
                 <x-button variant="quiet" class="self-start" wire:click="backToList">{{ __('stores.choose.other') }}</x-button>
             @else
-                <x-button variant="quiet" class="self-start" :href="route('settings')">{{ __('couriers.connect.settings') }}</x-button>
+                <x-button variant="quiet" class="self-start" :href="route('settings.connections')">{{ __('couriers.connect.settings') }}</x-button>
                 <x-button variant="quiet" class="self-start" data-open="disconnect">{{ __('couriers.disconnect.open') }}</x-button>
                 <x-confirm id="disconnect" :title="__('couriers.disconnect.title', ['name' => $connection->name()])" :text="__('stores.disconnect.text')">
                     <x-button variant="danger" wire:click="disconnect" data-close>{{ __('couriers.disconnect.yes') }}</x-button>

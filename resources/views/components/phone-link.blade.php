@@ -1,0 +1,2 @@
+@props(['order'])
+<a href="tel:{{ preg_replace('/[^\d+]/', '', $order->customer_phone) }}" aria-label="{{ __('tracking.call', ['name' => $order->customer_name, 'phone' => $order->customer_phone]) }}" {{ $attributes->class('text-brand text-small min-h-touch inline-flex min-w-12 items-center gap-1.5 font-medium whitespace-nowrap') }}><x-icon name="phone" class="size-4" />{{ $order->customer_phone }}</a>

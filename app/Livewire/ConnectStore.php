@@ -180,7 +180,7 @@ class ConnectStore extends Component
         session()->flash('success', __('stores.disconnect.done', ['name' => $connection->name()]));
         session()->flash('note', __('stores.disconnect.kept'));
 
-        return $this->redirectRoute('settings');
+        return $this->redirectRoute('settings.connections');
     }
 
     public function askForAnother(): void

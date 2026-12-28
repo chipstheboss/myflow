@@ -52,11 +52,28 @@ async function scenario(width, options) {
     await see('Boutique Démo est connectée.');
     await shot('demo-connectee');
     await page.goto('/suivi');
-    await page.locator(width < 1024 ? '[data-cards] a' : '[data-table] a', { hasText: 'ESSAI-' }).first().waitFor();
+    await page.locator(width < 1280 ? '[data-cards] article' : '[data-table] tr', { hasText: 'ESSAI-' }).first().waitFor();
     console.log(`ok ${width}: the false shop`);
 
+    // The website's own key: paste, save, then the address to give to the site
+    await page.goto('/reglages/connexions');
+    await page.getByLabel('Clé de votre site').fill('trop-courte');
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).first().click();
+    await see('Cette clé est trop courte');
+    await shot('cle-erreur');
+    await page.getByLabel('Clé de votre site').fill('fausse-cle-du-site-pour-essai-1234');
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).first().click();
+    await see('La clé de votre site est enregistrée.');
+    await see('••••1234');
+    assert.match(await page.getByLabel('Adresse à copier', { exact: true }).inputValue(), /\/boutique\/[^/]+\/commandes$/);
+    await shot('cle-enregistree');
+    await page.locator('[data-connect=site]').getByRole('link', { name: /^Gérer (?!Boutique Démo)/ }).click();
+    await press('Déconnecter');
+    await press('Oui, déconnecter');
+    await see('est déconnectée.');
+
     // Its page: a name and the orders already placed
-    await page.goto('/reglages');
+    await page.goto('/reglages/connexions');
     await go('Gérer Boutique Démo');
     await page.getByLabel('Nom de la boutique dans MyFlow').fill('Ma fausse boutique');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).last().click();
@@ -92,7 +109,7 @@ async function scenario(width, options) {
     await page.goto('/');
     await see('Informations à vérifier');
     await shot('accueil-a-verifier');
-    await go('Vérifier la ville');
+    await page.getByRole('link', { name: /^Vérifier la ville/ }).first().click();
     await page.getByLabel('Ville', { exact: true }).waitFor();
     await shot('correction');
     await page.getByLabel('Ville', { exact: true }).fill('casa');
@@ -134,7 +151,7 @@ async function scenario(width, options) {
     console.log(`ok ${width}: an automation for one store`);
 
     // Disconnect: the orders stay
-    await page.goto('/reglages');
+    await page.goto('/reglages/connexions');
     await shot('reglages');
     await go('Gérer Ma fausse boutique');
     await press('Déconnecter');

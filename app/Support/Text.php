@@ -28,6 +28,16 @@ class Text
         return $local->locale(app()->getLocale())->isoFormat("D MMM$year".($time ? ' [à] HH:mm' : ''));
     }
 
+    /** How long ago: "il y a 3 j". */
+    public static function ago(?CarbonInterface $at): string
+    {
+        return match (true) {
+            $at === null => '',
+            $at->diffInSeconds(now()) < 60 => __('tracking.now'),
+            default => $at->toImmutable()->locale(app()->getLocale())->diffForHumans(short: true),
+        };
+    }
+
     /** A city written only in Arabic or symbols still gives something to compare. */
     public static function cityKey(string $city): string
     {

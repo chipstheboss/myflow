@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Automations\Templates;
 use App\Enums\OrderStatus;
+use App\Models\AutomationRun;
 use App\Models\Connection;
+use App\Models\Message;
 use App\Models\Seller;
 use App\Services\OrderFlow;
 use App\Stores\FakeOrder;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Tests\TestCase;
 
@@ -17,7 +20,7 @@ class PagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PAGES = ['/' => 'home', '/suivi' => 'orders', '/automatisations' => 'automations', '/messages' => 'messages', '/reglages' => 'settings'];
+    private const PAGES = ['/' => 'home', '/suivi' => 'orders', '/automatisations' => 'automations', '/messages' => 'messages', '/reglages/connexions' => 'connections', '/reglages' => 'settings'];
 
     protected function setUp(): void
     {
@@ -37,14 +40,16 @@ class PagesTest extends TestCase
         });
     }
 
-    public function test_the_menu_has_five_pages_and_marks_the_current_one(): void
+    public function test_the_menu_has_every_page_and_marks_the_current_one(): void
     {
         $this->actingAs(Seller::factory()->create()->fresh());
 
         foreach (self::PAGES as $address => $name) {
             $html = $this->get($address)->assertOk()->getContent();
             preg_match('~<nav.*?</nav>~s', $html, $menu);
-            $this->assertSame(5, substr_count($menu[0], '<li'));
+            // Six pages, and "Plus" on phones for the two that do not fit
+            $this->assertSame(7, substr_count($menu[0], '<li'));
+            $this->assertSame(2, substr_count($menu[0], 'max-md:hidden"><a') + preg_match_all('~<li class="[^"]*max-md:hidden~', $menu[0]));
             $this->assertMatchesRegularExpression('~aria-current="page"[^>]*>.*?'.__("ui.nav.$name").'~s', $menu[0]);
             $this->assertSame(1, substr_count($menu[0], 'aria-current'));
         }
@@ -57,7 +62,7 @@ class PagesTest extends TestCase
         foreach (['/suivi' => 'orders', '/automatisations' => 'automations', '/messages' => 'messages'] as $address => $name) {
             $html = $this->get($address)->assertSee(__("pages.$name.empty_text"))->getContent();
             preg_match('~<main.*?</main>~s', $html, $main);
-            $this->assertSame(1, substr_count($main[0], 'bg-brand hover:'), "$address: one main button");
+            $this->assertSame(1, substr_count($main[0], 'bg-action hover:'), "$address: one main button");
         }
     }
 
@@ -113,6 +118,50 @@ class PagesTest extends TestCase
         $this->get('/')->assertDontSee(__('pages.home.start_title'))->assertDontSee(__('pages.home.resume_title'));
     }
 
+    public function test_the_shortcuts_leave_the_home_page_once_there_are_orders(): void
+    {
+        $this->sellerWithAnOrder();
+        $this->actingAs(Seller::sole())->get('/')->assertOk()->assertDontSee('data-functions', false);
+    }
+
+    public function test_the_home_page_says_whether_messages_really_leave(): void
+    {
+        $seller = Seller::factory()->create()->fresh();
+        $state = function () use ($seller): string {
+            preg_match('~data-whatsapp="([^"]+)"~', $this->actingAs($seller)->get('/')->assertOk()->getContent(), $found);
+
+            return $found[1];
+        };
+        $whatsapp = fn (array $with) => app(Tenant::class)->run($seller->id, fn () => tap(Connection::whatsapp() ?? new Connection(['kind' => 'whatsapp', 'company' => 'whatsapp', 'credentials' => ['key' => 'x']]))->fill($with)->save());
+
+        $this->assertSame('none', $state());
+        $this->get('/')->assertSee(__('pages.home.whatsapp.none.0'));
+        $whatsapp(['verified_at' => now()]);
+        $this->assertSame('unfinished', $state());
+        $whatsapp(['listening_at' => now(), 'live_since' => now()]);
+        $this->assertSame('live_none', $state());
+
+        // One message that really left, then a problem
+        app(Tenant::class)->run($seller->id, function () {
+            Templates::activate(Templates::for('confirm_only'));
+            $store = Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x'], 'verified_at' => now()]);
+            $order = app(OrderFlow::class)->receive(FakeOrder::make(), $store->id);
+            // A fake order never says that real messages leave
+            Message::updateOrCreate(['order_id' => $order->id], ['run_id' => AutomationRun::sole()->id, 'position' => 0, 'text_hash' => 'x', 'text' => 'Bonjour', 'status' => 'sent']);
+        });
+        $this->assertSame('live_none', $state());
+        DB::table('orders')->update(['is_test' => false]);
+        $this->assertSame('live', $state());
+        $this->get('/')->assertSee(__('pages.home.whatsapp.live.0'))->assertDontSee(':time');
+        $whatsapp(['problem' => 'wa_rejected']);
+        $this->assertSame('problem', $state());
+
+        // Someone else sees only their own state
+        $seller = Seller::factory()->create()->fresh();
+        preg_match('~data-whatsapp="([^"]+)"~', $this->actingAs($seller)->get('/')->getContent(), $found);
+        $this->assertSame('none', $found[1]);
+    }
+
     public function test_a_file_is_offered_only_to_the_seller_who_works_with_files(): void
     {
         $owner = Seller::factory()->create()->fresh();
@@ -124,7 +173,8 @@ class PagesTest extends TestCase
 
     public function test_visitors_cannot_open_the_pages(): void
     {
-        foreach (array_keys(self::PAGES) as $address) {
+        // "/" is the public website for them: see SiteTest.
+        foreach (array_diff(array_keys(self::PAGES), ['/']) as $address) {
             $this->get($address)->assertRedirect('/connexion');
         }
     }

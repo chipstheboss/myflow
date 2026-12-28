@@ -49,6 +49,15 @@ return [
         'refused' => 'La livraison a échoué',
         'returned' => 'Colis retourné',
     ],
+    // The columns of the board: several statuses each
+    'stages' => [
+        'new' => 'Nouvelle',
+        'waiting' => 'En attente de réponse',
+        'confirmed' => 'Confirmée',
+        'delivery' => 'En livraison',
+        'delivered' => 'Livrée',
+        'ended' => 'Annulée / Retournée',
+    ],
     // The five stops, the same for every delivery company
     'stops' => [
         'received' => 'Reçue',

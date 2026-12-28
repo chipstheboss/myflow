@@ -17,6 +17,9 @@ final class ToDo
 {
     private const SHOWN = 3;
 
+    /** A customer who has not answered for this long is shown. It changes nothing for the order. */
+    public const WAITING_HOURS = 24;
+
     /** @var array<string, list<string>> */
     private const ALERTS = [
         'contact' => ['phone_unclear', 'city_unclear'],
@@ -43,8 +46,9 @@ final class ToDo
     {
         $groups = [];
         $listed = [];
-        foreach (['no_answer' => OrderStatus::ToCall, 'delivery' => OrderStatus::Refused] as $group => $status) {
-            $orders = Order::fromStore()->where('status', $status);
+        foreach (['no_answer' => OrderStatus::ToCall, 'waiting' => OrderStatus::AwaitingReply, 'delivery' => OrderStatus::Refused] as $group => $status) {
+            $orders = Order::fromStore()->where('status', $status)
+                ->when($group === 'waiting', fn ($query) => $query->where('status_changed_at', '<=', now()->subHours(self::WAITING_HOURS)));
             $total = (clone $orders)->count();
             $items = $orders->with(['alerts' => fn ($query) => $query->whereNull('done_at')->where(fn ($query) => $query->where('key', 'like', 'text:%')->orWhere('key', 'like', 'wrote:%')->orWhere('key', 'problem:change_asked'))])
                 ->oldest('status_changed_at')->oldest('id')->limit(self::SHOWN)->get();
@@ -56,7 +60,7 @@ final class ToDo
                         $group !== 'no_answer' || $order->callback_at === null => $group,
                         $order->alerts->contains('key', 'problem:change_asked') => 'change',
                         default => 'callback',
-                    }),
+                    }, ['hours' => self::WAITING_HOURS]),
                     ...$order->alerts->where('key', '!=', 'problem:change_asked')->pluck('text'),
                 ],
             ])->all()];
@@ -69,7 +73,7 @@ final class ToDo
         // What the seller's own automations wrote, unless it is already said above.
         $groups['own'] = self::alerts($open()->where('key', 'not like', 'problem:%')->whereNotIn('order_id', $listed));
 
-        return array_filter(array_replace(array_flip(['no_answer', 'store', 'contact', 'city', 'message', 'delivery', 'parcel', 'company', 'own']), $groups), fn ($group) => $group['total'] > 0);
+        return array_filter(array_replace(array_flip(['no_answer', 'waiting', 'store', 'contact', 'city', 'message', 'delivery', 'parcel', 'company', 'own']), $groups), fn ($group) => $group['total'] > 0);
     }
 
     /** @return array<string, mixed> */

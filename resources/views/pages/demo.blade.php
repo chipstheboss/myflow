@@ -1,6 +1,6 @@
 <x-layout nav :title="__('demo.title')">
     <x-heading :title="__('demo.title')" :intro="__('demo.intro')">
-        <p class="bg-sun-pale text-sun-dark rounded-control mt-4 px-4 py-3 font-semibold">{{ __('demo.warning') }}</p>
+        <p class="bg-brand-pale text-ink rounded-control mt-4 px-4 py-3 font-semibold">{{ __('demo.warning') }}</p>
     </x-heading>
 
     @if (session('success'))<x-message :title="session('success')" />@endif

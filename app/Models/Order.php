@@ -6,11 +6,13 @@ use App\Enums\OrderStatus;
 use App\Models\Concerns\BelongsToSeller;
 use App\Stores\IncomingOrder;
 use App\Support\Text;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -109,6 +111,19 @@ class Order extends Model
     public function isTrial(): bool
     {
         return $this->test_version_id !== null;
+    }
+
+    /** The last thing written in its history. Lists load it with withLastAction(). */
+    public function lastActionAt(): CarbonInterface
+    {
+        $last = $this->getAttributes()['last_action_at'] ?? null;
+
+        return $last !== null && ($last = Date::parse($last))->gt($this->status_changed_at) ? $last : $this->status_changed_at;
+    }
+
+    public function scopeWithLastAction(Builder $query): void
+    {
+        $query->withMax('steps as last_action_at', 'created_at');
     }
 
     /** Where it comes from, even if this store has been disconnected since. */

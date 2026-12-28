@@ -42,15 +42,15 @@ enum OrderStatus: string
         return __("orders.status.{$this->value}");
     }
 
-    /** "wait" needs someone to act, "info" is moving along, "off" is over without a sale. */
+    /** "info" has not started, "wait" needs an answer, "ship" is with the delivery company, "bad" went wrong or was cancelled. */
     public function tone(): string
     {
         return match ($this) {
             self::AwaitingReply, self::ToCall => 'wait',
-            self::Received, self::ParcelCreated, self::Shipped, self::OutForDelivery => 'info',
+            self::Received => 'info',
+            self::ParcelCreated, self::Shipped, self::OutForDelivery => 'ship',
             self::Confirmed, self::Delivered => 'ok',
-            self::Refused => 'bad',
-            self::Cancelled, self::Returned => 'off',
+            self::Refused, self::Cancelled, self::Returned => 'bad',
         };
     }
 
