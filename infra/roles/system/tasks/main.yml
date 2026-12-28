@@ -1,0 +1,61 @@
+- name: This playbook knows this system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ansible_facts.distribution_version is version('24.04', '>=')
+      - ansible_facts.architecture == 'x86_64'
+
+- name: Install the automatic updates and the tools for the disk
+  ansible.builtin.apt:
+    name: [unattended-upgrades, ca-certificates, curl, e2fsprogs]
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Install security updates every day
+  ansible.builtin.copy:
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: "0644"
+
+- name: Restart at night when an update needs it
+  ansible.builtin.copy:
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "{{ reboot_time }}";
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+    dest: /etc/apt/apt.conf.d/52myflow
+    mode: "0644"
+
+- name: Connect with a key only, and never as root
+  ansible.builtin.copy:
+    # Read first, so it wins over the provider's own files.
+    content: |
+      PubkeyAuthentication yes
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+    dest: /etc/ssh/sshd_config.d/00-myflow.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Use the new SSH settings
+
+- name: Prepare the data disk
+  when: data_disk | length > 0
+  block:
+    # Never formats a disk that already holds something.
+    - name: Format it, the first time only
+      community.general.filesystem:
+        dev: "{{ data_disk }}"
+        fstype: ext4
+
+    - name: Open it, now and after a restart
+      ansible.posix.mount:
+        src: "{{ data_disk }}"
+        path: "{{ data_directory }}"
+        fstype: ext4
+        opts: defaults,nofail,x-systemd.before=k3s.service
+        state: mounted

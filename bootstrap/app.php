@@ -25,6 +25,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Only our own web server reaches the app, from a private address. It says who the visitor is, and if HTTPS was used.
+        $middleware->trustProxies(at: 'PRIVATE_SUBNETS', headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
         // Without this, a seller would be sent to the admin's login instead of being refused.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, RefuseSellers::class);
         // And a visitor would be sent to the login instead of seeing the website.

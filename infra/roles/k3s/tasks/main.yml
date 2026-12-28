@@ -1,0 +1,51 @@
+- name: Download K3s, and check that it is the expected file
+  ansible.builtin.get_url:
+    url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode }}/k3s"
+    checksum: "{{ k3s_checksum }}"
+    dest: /usr/local/bin/k3s
+    owner: root
+    group: root
+    mode: "0755"
+  register: k3s_download
+  until: k3s_download is succeeded
+  retries: 3
+  delay: 5
+  notify: Restart K3s
+
+- name: Create the settings directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0755"
+
+- name: Write the settings
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0600"
+  notify: Restart K3s
+
+- name: Install the service
+  ansible.builtin.template:
+    src: k3s.service.j2
+    dest: /etc/systemd/system/k3s.service
+    mode: "0644"
+  notify: Restart K3s
+
+- name: Restart now if something changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Start K3s, now and after a restart
+  ansible.builtin.systemd_service:
+    name: k3s
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Wait until the server is ready
+  ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout=20s
+  register: k3s_node
+  until: k3s_node.rc == 0
+  retries: 15
+  delay: 4
+  changed_when: false

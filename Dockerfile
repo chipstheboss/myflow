@@ -59,6 +59,9 @@ USER 1000:1000
 
 # One image for app, worker and scheduler. Last, so it is the default.
 FROM base AS app
+# To ask PHP a page without a web server.
+RUN apk add --no-cache fcgi
+COPY --chmod=755 docker/healthy.sh /usr/local/bin/healthy
 COPY --from=code --chown=www-data:www-data /srv /srv
 COPY --from=assets /srv/public/build ./public/build
 USER www-data

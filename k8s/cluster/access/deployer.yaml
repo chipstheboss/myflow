@@ -1,0 +1,33 @@
+# What GitHub may do, in one environment only. It cannot read the secrets, nor open a terminal in a container.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: deployer }
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deployer-token
+  annotations: { kubernetes.io/service-account.name: deployer }
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: deployer }
+rules:
+  - apiGroups: ["", apps, batch, autoscaling, networking.k8s.io, policy]
+    resources: [configmaps, services, persistentvolumeclaims, deployments, statefulsets, jobs, horizontalpodautoscalers, ingresses, networkpolicies, poddisruptionbudgets]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    resourceNames: [migrate]
+    verbs: [delete]
+  - apiGroups: ["", apps]
+    resources: [pods, pods/log, events, replicasets, controllerrevisions]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: deployer }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: deployer }
+subjects: [{ kind: ServiceAccount, name: deployer }]

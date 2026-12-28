@@ -1,3 +1,10 @@
+{
+	servers {
+		# In Kubernetes, the ingress is in front. Elsewhere, what a visitor claims about its address is ignored.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
+
 {$SITE_ADDRESS::80} {
 	root * /srv/public
 	encode zstd gzip

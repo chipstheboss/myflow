@@ -1,0 +1,26 @@
+# Changes the database before the new version starts. Applied by deploy.sh.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: migrate, labels: { app: migrate } }
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: { app: migrate, uses: data }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 82, runAsGroup: 82, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: migrate
+          image: ghcr.io/chipstheboss/myflow-app:__RELEASE__
+          command: [sh, -c, "until nc -z -w 2 $DB_HOST $DB_PORT; do sleep 1; done; exec php artisan migrate --force"]
+          envFrom:
+            - configMapRef: { name: __CONFIG__ }
+            - secretRef: { name: myflow }
+          resources: { requests: { cpu: 50m, memory: 96Mi }, limits: { memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

@@ -1,0 +1,26 @@
+# Turns a new Ubuntu server into the Kubernetes cluster of MyFlow. Safe to run again: it changes only what is different.
+# Started by infra/cloud.sh, which gives the address and reads the passwords in the key vault.
+- name: Prepare the server
+  hosts: server
+  become: true
+  # A new server is still finishing its first start.
+  gather_facts: false
+  pre_tasks:
+    - name: Wait for the server
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Wait until it has finished its first start
+      ansible.builtin.command: cloud-init status --wait
+      register: first_start
+      changed_when: false
+      # 2: finished, with a warning
+      failed_when: first_start.rc not in [0, 2]
+      when: data_disk | length > 0
+
+    - name: Read the system
+      ansible.builtin.setup:
+  roles:
+    - system
+    - k3s
+    - platform

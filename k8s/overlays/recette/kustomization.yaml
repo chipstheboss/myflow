@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: recette
+resources: [../../base]
+patches:
+  - patch: '[{ "op": "add", "path": "/metadata/annotations/traefik.ingress.kubernetes.io~1router.tls.certresolver", "value": "letsencrypt" }]'
+    target: { kind: Ingress, name: web }
+configMapGenerator:
+  # Moves the simulated parcels, for demonstrations.
+  - name: myflow
+    behavior: merge
+    literals: [DEMO_PAGE=true]

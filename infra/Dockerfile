@@ -6,8 +6,8 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt
 COPY entrypoint.sh /entrypoint.sh
 RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 # A folder shared by Windows is writable by everybody, so Ansible ignores the ansible.cfg it finds there unless it is named.
-ENV ANSIBLE_CONFIG=/infra/ansible.cfg ANSIBLE_HOME=/tmp/ansible
-WORKDIR /infra
+ENV ANSIBLE_CONFIG=/repo/infra/ansible.cfg ANSIBLE_HOME=/tmp/ansible
+WORKDIR /repo/infra
 # A tool started by hand, which must read the keys of the person using it. Never deployed.
 # nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
 ENTRYPOINT ["/entrypoint.sh"]

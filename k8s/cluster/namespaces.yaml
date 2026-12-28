@@ -1,0 +1,8 @@
+# "restricted": the cluster refuses a container that runs as root or asks for more rights.
+apiVersion: v1
+kind: Namespace
+metadata: { name: recette, labels: { pod-security.kubernetes.io/enforce: restricted } }
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: production, labels: { pod-security.kubernetes.io/enforce: restricted } }

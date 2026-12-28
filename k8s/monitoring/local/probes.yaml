@@ -1,0 +1,9 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata: { name: dev }
+spec:
+  jobName: site
+  interval: 15s
+  module: healthy
+  prober: { url: "blackbox.monitoring:9115" }
+  targets: { staticConfig: { static: ["http://web.dev:8080/health"], labels: { environment: dev } } }

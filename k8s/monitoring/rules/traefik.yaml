@@ -1,0 +1,8 @@
+# Every visit goes through Traefik, so it measures the traffic, the errors and the response times of all the websites.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: { name: traefik }
+spec:
+  namespaceSelector: { matchNames: [kube-system] }
+  selector: { matchLabels: { app.kubernetes.io/name: traefik } }
+  podMetricsEndpoints: [{ port: metrics, path: /metrics }]

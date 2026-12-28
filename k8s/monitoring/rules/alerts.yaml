@@ -1,0 +1,80 @@
+# Each alert says what happened, then what to do. Tested one by one: see docs/deploy.md.
+# Targets of the project: 99.5 % available, under 300 ms, known in less than 5 minutes.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: { name: myflow }
+spec:
+  groups:
+    - name: myflow-figures
+      interval: 15s
+      rules:
+        - record: myflow:requests:rate2m
+          expr: sum by (environment, code) (label_replace(rate(traefik_service_requests_total{service=~".+-web-.*"}[2m]), "environment", "$1", "service", "(.+)-web-.*"))
+        - record: myflow:errors:share2m
+          expr: (sum by (environment) (myflow:requests:rate2m{code=~"5.."}) or 0 * sum by (environment) (myflow:requests:rate2m)) / (sum by (environment) (myflow:requests:rate2m) > 0)
+        - record: myflow:duration:p95_5m
+          expr: histogram_quantile(0.95, sum by (environment, le) (label_replace(rate(traefik_service_request_duration_seconds_bucket{service=~".+-web-.*"}[5m]), "environment", "$1", "service", "(.+)-web-.*")))
+    - name: myflow-alerts
+      rules:
+        - alert: SiteArrete
+          expr: probe_success{job="site"} == 0
+          for: 1m
+          labels: { project: myflow, severity: critical }
+          annotations:
+            summary: "Le site {{ $labels.environment }} ne répond plus correctement depuis 1 minute."
+            action: "Si une version vient d’être installée, revenir à la précédente : k8s/deploy.sh {{ $labels.environment }} rollback"
+        - alert: TropDErreurs
+          expr: myflow:errors:share2m > 0.05
+          for: 1m
+          labels: { project: myflow, severity: critical }
+          annotations:
+            summary: "{{ $value | humanizePercentage }} des pages de {{ $labels.environment }} répondent par une erreur."
+            action: "Lire les journaux de l’application dans Grafana, tableau MyFlow."
+        - alert: SiteLent
+          expr: myflow:duration:p95_5m > 0.3 and on (environment) sum by (environment) (myflow:requests:rate2m) > 0.2
+          for: 3m
+          labels: { project: myflow, severity: warning }
+          annotations:
+            summary: "5 % des pages de {{ $labels.environment }} prennent plus de {{ $value | humanizeDuration }}. L’objectif est 300 ms."
+            action: "Regarder le processeur et le nombre de copies de l’application dans Grafana."
+        - alert: ConteneurQuiRedemarre
+          expr: sum by (environment, pod) (label_replace(increase(kube_pod_container_status_restarts_total{namespace=~"dev|recette|production"}[10m]), "environment", "$1", "namespace", "(.+)")) > 2
+          labels: { project: myflow, severity: warning }
+          annotations:
+            summary: "{{ $labels.pod }} ({{ $labels.environment }}) a redémarré plusieurs fois en 10 minutes."
+            action: "Lire ses derniers journaux : kubectl -n {{ $labels.environment }} logs {{ $labels.pod }} --previous"
+        - alert: ServiceArrete
+          expr: label_replace(kube_deployment_status_replicas_available{namespace=~"dev|recette|production"}, "environment", "$1", "namespace", "(.+)") == 0
+          for: 2m
+          labels: { project: myflow, severity: critical }
+          annotations:
+            summary: "{{ $labels.deployment }} ({{ $labels.environment }}) n’a aucune copie en marche depuis 2 minutes."
+            action: "Voir pourquoi : kubectl -n {{ $labels.environment }} describe deployment {{ $labels.deployment }}"
+        - alert: ProcesseurSature
+          expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[2m])) > 0.85
+          for: 3m
+          labels: { project: myflow, severity: warning }
+          annotations:
+            summary: "Le processeur du serveur est utilisé à {{ $value | humanizePercentage }}."
+            action: "Si cela dure, choisir un serveur plus grand dans infra/cloud.sh."
+        - alert: MemoirePresquePleine
+          expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes > 0.9
+          for: 3m
+          labels: { project: myflow, severity: warning }
+          annotations:
+            summary: "La mémoire du serveur est utilisée à {{ $value | humanizePercentage }}."
+            action: "Si cela dure, choisir un serveur plus grand dans infra/cloud.sh."
+        - alert: DisquePresquePlein
+          expr: min(node_filesystem_avail_bytes{fstype=~"ext4|xfs"} / node_filesystem_size_bytes) < 0.15
+          for: 5m
+          labels: { project: myflow, severity: warning }
+          annotations:
+            summary: "Il ne reste que {{ $value | humanizePercentage }} de place sur un disque du serveur."
+            action: "Agrandir le disque dans infra/terraform/environment."
+        - alert: CertificatBientotExpire
+          expr: min(traefik_tls_certs_not_after{cn=~".*azure.*"}) - time() < 14 * 86400
+          for: 10m
+          labels: { project: myflow, severity: warning }
+          annotations:
+            summary: "Le certificat HTTPS expire dans {{ $value | humanizeDuration }} et n’a pas été renouvelé."
+            action: "Lire les journaux de Traefik : kubectl -n kube-system logs deployment/traefik"

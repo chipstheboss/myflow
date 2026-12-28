@@ -1,22 +1,16 @@
-image_prefix: ghcr.io/chipstheboss/myflow
 ansible_ssh_private_key_file: /root/.ssh/myflow_admin
-admin_key: /root/.ssh/myflow_admin.pub
-github_key: /root/.ssh/myflow_github.pub
-ssh_port: "{{ ansible_port | default(22) }}"
-# When a security update needs a restart (UTC). The site is away for a minute or two.
+# This server was created a minute ago, and its address may have belonged to another one before.
+ansible_ssh_common_args: -o StrictHostKeyChecking=accept-new
+
+# The same version as in k8s/local.sh. The checksum is in sha256sum-amd64.txt of the release.
+k3s_version: v1.37.4+k3s1
+k3s_checksum: sha256:ad6b0a993104a25431e33689048daa021c446e0dbe084da22ab3efe4cea65107
+
+# The disk Terraform adds. Empty: use the system's disk (rehearsal).
+data_disk: /dev/disk/azure/scsi1/lun0
+data_directory: /var/lib/rancher
+# When a security update needs a restart (UTC). The websites are away for a minute or two.
 reboot_time: "04:30"
-rescue_minutes: 10
-# Always a new connection, never one that was already open.
-ssh_as_deploy:
-  - ssh
-  - -o
-  - BatchMode=yes
-  - -o
-  - ControlPath=none
-  - -o
-  - ConnectTimeout=10
-  - -i
-  - "{{ ansible_ssh_private_key_file }}"
-  - -p
-  - "{{ ssh_port }}"
-  - "deploy@{{ ansible_host }}"
+# Traefik asks Let's Encrypt for the certificates. False: it uses its own (rehearsal).
+real_certificates: true
+environments: [recette, production]

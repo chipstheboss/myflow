@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  labels: { app: app, tier: app }
+spec:
+  # No number here: the autoscaler below decides it.
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 90
+  strategy: { type: RollingUpdate, rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector: { matchLabels: { app: app } }
+  template:
+    metadata:
+      labels: { app: app, tier: app, uses: data }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, runAsUser: 82, runAsGroup: 82, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: ghcr.io/chipstheboss/myflow-app:__RELEASE__
+          ports: [{ name: fpm, containerPort: 9000 }]
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 768Mi } }
+          # A version that starts but answers badly never receives a visitor.
+          readinessProbe: { exec: { command: [healthy] }, periodSeconds: 5, timeoutSeconds: 4, failureThreshold: 3 }
+          livenessProbe: { tcpSocket: { port: fpm }, periodSeconds: 10, initialDelaySeconds: 10 }
+          # Finish the current pages, and let the others stop sending new ones here.
+          lifecycle: { preStop: { exec: { command: [sleep, "5"] } } }
+          env: [{ name: APP_RELEASE, value: "__RELEASE__" }]
+          envFrom:
+            - configMapRef: { name: myflow }
+            # APP_KEY and DB_PASSWORD. Created outside Git: see docs/deploy.md.
+            - secretRef: { name: myflow }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: files, mountPath: /srv/storage/app/private }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: files, persistentVolumeClaim: { claimName: files } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: app, labels: { app: app } }
+spec:
+  selector: { app: app }
+  ports: [{ port: 9000, targetPort: fpm }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: app, labels: { tier: app } }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: app }
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: app }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: app } }
+---
+# Files sent by sellers, read by every copy of the app. One server: every pod can open it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: files }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }

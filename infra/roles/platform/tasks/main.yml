@@ -1,0 +1,93 @@
+# What the websites need around them. The websites themselves are started by GitHub, with k8s/deploy.sh.
+- name: Copy the files of the cluster
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../k8s/{{ item }}"
+    dest: /opt/myflow/
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+  loop: [cluster, monitoring]
+
+- name: Set up HTTPS
+  ansible.builtin.template:
+    src: traefik.yaml.j2
+    # K3s applies by itself what is in this directory.
+    dest: /var/lib/rancher/k3s/server/manifests/myflow-traefik.yaml
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Create the environments and the rights of GitHub
+  ansible.builtin.command: k3s kubectl apply -k /opt/myflow/cluster
+  register: platform_applied
+  changed_when: "' created' in platform_applied.stdout or ' configured' in platform_applied.stdout"
+
+- name: Give each environment its address and its secrets
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'environment.yaml.j2') }}"
+  vars:
+    environment_name: "{{ item }}"
+  loop: "{{ environments }}"
+  register: platform_given
+  changed_when: "' created' in platform_given.stdout or ' configured' in platform_given.stdout"
+  no_log: true
+
+- name: Create the place of the monitoring
+  ansible.builtin.command: k3s kubectl apply -f /opt/myflow/monitoring/base/namespace.yaml
+  register: platform_applied
+  changed_when: "' created' in platform_applied.stdout or ' configured' in platform_applied.stdout"
+
+- name: Give the monitoring its secrets
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'monitoring.yaml.j2') }}"
+  register: platform_given
+  changed_when: "' created' in platform_given.stdout or ' configured' in platform_given.stdout"
+  no_log: true
+
+- name: Install the monitoring
+  ansible.builtin.command: k3s kubectl apply -k /opt/myflow/monitoring/base
+  register: platform_applied
+  changed_when: "' created' in platform_applied.stdout or ' configured' in platform_applied.stdout"
+
+- name: Wait for the kinds of objects it adds
+  ansible.builtin.command: >-
+    k3s kubectl get crd prometheusrules.monitoring.coreos.com probes.monitoring.coreos.com podmonitors.monitoring.coreos.com
+  register: platform_kinds
+  until: platform_kinds.rc == 0
+  retries: 60
+  delay: 5
+  changed_when: false
+
+- name: Install the alerts and the probes
+  ansible.builtin.command: k3s kubectl apply -k /opt/myflow/monitoring/cloud
+  register: platform_applied
+  until: platform_applied.rc == 0
+  retries: 10
+  delay: 5
+  changed_when: "' created' in platform_applied.stdout or ' configured' in platform_applied.stdout"
+
+- name: Read the key of GitHub for each environment
+  ansible.builtin.command: "k3s kubectl -n {{ item }} get secret deployer-token -o json"
+  loop: "{{ environments }}"
+  register: platform_tokens
+  until: "'\"token\"' in platform_tokens.stdout"
+  retries: 10
+  delay: 2
+  changed_when: false
+  no_log: true
+
+- name: Hand them to infra/cloud.sh, which puts them in the key vault
+  delegate_to: localhost
+  become: false
+  ansible.builtin.template:
+    src: kubeconfig.j2
+    dest: "/out/kubeconfig-{{ item.item }}"
+    mode: "0600"
+  vars:
+    token: "{{ (item.stdout | from_json).data }}"
+  loop: "{{ platform_tokens.results }}"
+  changed_when: false # a directory that lives only during this run
+  no_log: true

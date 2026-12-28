@@ -1,0 +1,10 @@
+# What the three environments share. __RELEASE__ and __HOST__ are filled in by deploy.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [app.yaml, web.yaml, worker.yaml, scheduler.yaml, postgres.yaml, redis.yaml, ingress.yaml, network.yaml]
+configMapGenerator:
+  # A changed value gives a new name, so a rollback also returns to the previous values.
+  - name: myflow
+    envs: [myflow.env]
+generatorOptions:
+  labels: { tier: config }

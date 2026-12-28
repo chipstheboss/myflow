@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata: { name: recette }
+spec:
+  jobName: site
+  interval: 15s
+  module: healthy
+  prober: { url: "blackbox.monitoring:9115" }
+  targets: { staticConfig: { static: ["http://web.recette:8080/health"], labels: { environment: recette } } }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata: { name: production }
+spec:
+  jobName: site
+  interval: 15s
+  module: healthy
+  prober: { url: "blackbox.monitoring:9115" }
+  targets: { staticConfig: { static: ["http://web.production:8080/health"], labels: { environment: production } } }

@@ -1,0 +1,5 @@
+# Applied after the chart, which creates these kinds of objects.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources: [alerts.yaml, traefik.yaml]

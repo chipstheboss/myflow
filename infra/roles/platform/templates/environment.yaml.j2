@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: site, namespace: {{ environment_name }} }
+data: { host: {{ site_hosts[environment_name] | to_json }} }
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: myflow, namespace: {{ environment_name }} }
+data:
+  APP_KEY: {{ site_secrets['app-key-' + environment_name] | b64encode }}
+  DB_PASSWORD: {{ site_secrets['db-password-' + environment_name] | b64encode }}

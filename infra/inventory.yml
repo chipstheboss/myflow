@@ -1,0 +1,15 @@
+# The address comes from Terraform, through infra/cloud.sh. Nothing to fill in.
+all:
+  children:
+    server:
+      hosts:
+        myflow:
+          ansible_host: "{{ lookup('env', 'SERVER_ADDRESS') }}"
+          ansible_user: "{{ lookup('env', 'SERVER_USER') }}"
+  vars:
+    public_address: "{{ lookup('env', 'SERVER_ADDRESS') }}"
+    private_address: "{{ lookup('env', 'SERVER_PRIVATE_ADDRESS') }}"
+    # {"production": "...", "recette": "..."}
+    site_hosts: "{{ lookup('env', 'SITE_HOSTS') | from_json }}"
+    # From the key vault, never written on this computer.
+    site_secrets: "{{ lookup('env', 'SITE_SECRETS') | from_json }}"

@@ -8,7 +8,7 @@
 /storage/*.key
 /old-node-files
 .env
-/infra/inventory.yml
+/infra/terraform/**/.terraform
 .env.*
 !.env.example
 *.log
@@ -16,3 +16,5 @@
 .phpunit.result.cache
 .DS_Store
 Thumbs.db
+/coverage
+/k8s/.dev-cluster.yaml

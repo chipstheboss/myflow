@@ -1,0 +1,40 @@
+# Asks each website if it is well, like a visitor would.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: blackbox }
+data:
+  blackbox.yml: |
+    modules:
+      healthy:
+        prober: http
+        timeout: 5s
+        http: { valid_status_codes: [200], fail_if_body_not_matches_regexp: ['"status":"ok"'], preferred_ip_protocol: ip4 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: blackbox, labels: { app: blackbox } }
+spec:
+  selector: { matchLabels: { app: blackbox } }
+  template:
+    metadata: { labels: { app: blackbox } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: blackbox
+          image: prom/blackbox-exporter:v0.30.0
+          args: [--config.file=/etc/blackbox/blackbox.yml]
+          ports: [{ name: http, containerPort: 9115 }]
+          resources: { requests: { cpu: 10m, memory: 24Mi }, limits: { memory: 64Mi } }
+          readinessProbe: { httpGet: { path: /-/healthy, port: http } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: http } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: config, mountPath: /etc/blackbox }]
+      volumes: [{ name: config, configMap: { name: blackbox } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: blackbox, labels: { app: blackbox } }
+spec:
+  selector: { app: blackbox }
+  ports: [{ name: http, port: 9115, targetPort: http }]

@@ -1,0 +1,45 @@
+# Alloy reads the logs of the containers and sends them to Loki.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata: { name: alloy }
+spec:
+  repo: https://grafana.github.io/helm-charts
+  chart: alloy
+  version: 1.17.0
+  targetNamespace: monitoring
+  valuesContent: |
+    fullnameOverride: alloy
+    controller: { type: deployment }
+    crds: { create: false }
+    alloy:
+      enableReporting: false
+      resources: { requests: { cpu: 25m, memory: 96Mi }, limits: { memory: 256Mi } }
+      configMap:
+        content: |
+          discovery.kubernetes "pods" {
+            role = "pod"
+          }
+          discovery.relabel "pods" {
+            targets = discovery.kubernetes.pods.targets
+            rule {
+              source_labels = ["__meta_kubernetes_namespace"]
+              target_label  = "namespace"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_name"]
+              target_label  = "pod"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_container_name"]
+              target_label  = "container"
+            }
+          }
+          loki.source.kubernetes "pods" {
+            targets    = discovery.relabel.pods.output
+            forward_to = [loki.write.here.receiver]
+          }
+          loki.write "here" {
+            endpoint {
+              url = "http://loki.monitoring:3100/loki/api/v1/push"
+            }
+          }

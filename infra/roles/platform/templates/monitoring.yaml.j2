@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Secret
+metadata: { name: grafana, namespace: monitoring }
+data:
+  user: {{ 'admin' | b64encode }}
+  password: {{ site_secrets['grafana-password'] | b64encode }}
+---
+apiVersion: v1
+kind: Secret
+metadata: { name: alerts, namespace: monitoring }
+data:
+  webhook: {{ site_secrets['alert-webhook'] | b64encode }}

@@ -1,0 +1,4 @@
+# Installed once by Ansible, with administrator rights. The deployments cannot change it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [namespaces.yaml, recette, production]

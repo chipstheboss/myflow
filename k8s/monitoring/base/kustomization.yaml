@@ -1,0 +1,10 @@
+# Measurements (Prometheus), screens (Grafana), logs (Loki) and alerts (Alertmanager).
+# The secrets "grafana" and "alerts" are created outside Git: see docs/deploy.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+resources: [namespace.yaml, prometheus.yaml, loki.yaml, logs.yaml, blackbox.yaml, network.yaml]
+configMapGenerator:
+  - name: dashboard-myflow
+    files: [myflow.json]
+    options: { disableNameSuffixHash: true, labels: { grafana_dashboard: "1" } }

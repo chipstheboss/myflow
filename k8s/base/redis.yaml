@@ -1,0 +1,40 @@
+# The queue.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels: { app: redis, tier: data }
+spec:
+  serviceName: redis
+  replicas: 1
+  selector: { matchLabels: { app: redis } }
+  template:
+    metadata:
+      labels: { app: redis, tier: data }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: redis
+          image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+          command: [redis-server, --appendonly, "yes"]
+          ports: [{ name: redis, containerPort: 6379 }]
+          resources: { requests: { cpu: 25m, memory: 32Mi }, limits: { memory: 256Mi } }
+          readinessProbe: &alive { exec: { command: [redis-cli, ping] }, periodSeconds: 5, timeoutSeconds: 3 }
+          livenessProbe: { <<: *alive, periodSeconds: 15, failureThreshold: 5 }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: redis, labels: { app: redis } }
+spec:
+  clusterIP: None
+  selector: { app: redis }
+  ports: [{ port: 6379, targetPort: redis }]

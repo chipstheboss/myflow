@@ -1,0 +1,8 @@
+# Only the monitoring tools talk to each other here. Nothing comes from the websites, nor from the internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: only-inside }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress: [{ from: [{ podSelector: {} }] }]

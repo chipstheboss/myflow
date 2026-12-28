@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler
+  labels: { app: scheduler, tier: app }
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 90
+  strategy: { type: Recreate } # never two at the same time
+  selector: { matchLabels: { app: scheduler } }
+  template:
+    metadata:
+      labels: { app: scheduler, tier: app, uses: data }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsNonRoot: true, runAsUser: 82, runAsGroup: 82, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: scheduler
+          image: ghcr.io/chipstheboss/myflow-app:__RELEASE__
+          command: [php, artisan, "schedule:work"]
+          resources: { requests: { cpu: 50m, memory: 96Mi }, limits: { memory: 512Mi } }
+          livenessProbe: &alive { exec: { command: [sh, -c, "pgrep -f artisan"] }, periodSeconds: 30, timeoutSeconds: 5 }
+          readinessProbe: *alive
+          env: [{ name: APP_RELEASE, value: "__RELEASE__" }]
+          envFrom:
+            - configMapRef: { name: myflow }
+            # APP_KEY and DB_PASSWORD. Created outside Git: see docs/deploy.md.
+            - secretRef: { name: myflow }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: files, mountPath: /srv/storage/app/private }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: files, persistentVolumeClaim: { claimName: files } }

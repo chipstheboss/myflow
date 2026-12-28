@@ -1,0 +1,18 @@
+# Managed by Ansible. Changes the Traefik that K3s installs.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata: { name: traefik, namespace: kube-system }
+spec:
+  valuesContent: |
+    # Keep the real address of the visitors.
+    service: { spec: { externalTrafficPolicy: Local } }
+    # The certificates survive a restart: Let's Encrypt limits how many it gives.
+    persistence: { enabled: true, size: 128Mi }
+    updateStrategy: { type: Recreate, rollingUpdate: null }
+    additionalArguments:
+      - --entrypoints.web.http.redirections.entrypoint.to=:443
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+{% if real_certificates | bool %}
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.storage=/data/acme.json
+{% endif %}
