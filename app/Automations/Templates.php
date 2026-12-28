@@ -88,7 +88,7 @@ class Templates
         }
 
         return Automation::with('version')->where('active', true)->whereKeyNot($automation->id)->get()
-            ->filter(fn (Automation $other) => $other->definition()->asksNewOrders())->map->title()->values()->all();
+            ->filter(fn (Automation $other) => $other->definition()->asksNewOrders() && $other->definition()->meetsStoresOf(new Definition($definition)))->map->title()->values()->all();
     }
 
     public static function activate(Automation $automation): void
@@ -97,7 +97,7 @@ class Templates
             if ($automation->definition()->asksNewOrders()) {
                 // The new one replaces the old one. Its started runs still finish.
                 Automation::with('version')->where('active', true)->whereKeyNot($automation->id)->get()
-                    ->filter(fn (Automation $other) => $other->definition()->asksNewOrders())
+                    ->filter(fn (Automation $other) => $other->definition()->asksNewOrders() && $other->definition()->meetsStoresOf($automation->definition()))
                     ->each(fn (Automation $other) => $other->update(['active' => false]));
             }
             $automation->update(['active' => true, 'activated_at' => $automation->active ? $automation->activated_at : now()]);

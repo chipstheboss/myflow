@@ -44,7 +44,7 @@ final class RunStory
                 'text' => $this->explain($step, $entry['result']),
                 'state' => match ($entry['result']) {
                     'sent', 'done', 'found', 'waiting' => 'ok',
-                    'failed', 'uncertain', 'courier_rejected', 'courier_missing', 'city_unknown', 'limit' => 'problem',
+                    'failed', 'uncertain', 'courier_rejected', 'courier_missing', 'city_unknown', 'city_unclear', 'phone_unclear', 'limit' => 'problem',
                     default => 'info',
                 },
                 'at' => CarbonImmutable::parse($entry['at']),

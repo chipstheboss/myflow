@@ -40,6 +40,12 @@
             <x-part at="when" :word="__('editor.when')" :problem="$shown['when'] ?? null" :missing="$event === null">{{ Str::ucfirst(Summary::event($draft['start'])) }}</x-part>
         </div>
 
+        @if (count($stores) > 1 || isset($draft['stores']))
+            <div class="{{ $card($shown['stores'] ?? null) }}">
+                <x-part at="stores" :word="__('editor.stores')" :problem="$shown['stores'] ?? null" :missing="($draft['stores'] ?? null) === []">{{ Str::ucfirst(Summary::stores($draft['stores'] ?? null)) }}</x-part>
+            </div>
+        @endif
+
         @foreach ($draft['conditions'] as $i => $condition)
             @php($at = "condition.{$condition['id']}")
             <div wire:key="{{ $at }}" class="{{ $card($shown[$at] ?? null) }}">

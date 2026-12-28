@@ -8,6 +8,7 @@
         </div>
     </div>
 
+    @if (session('success'))<x-message :title="session('success')" />@endif
     <div id="news" tabindex="-1" class="outline-none empty:hidden">@if ($news !== '')<x-message wire:key="news-{{ md5($news) }}" :title="$news" :tone="$bad ? 'bad' : 'ok'" />@endif</div>
 
     {{-- What to do now --}}
@@ -18,7 +19,9 @@
                     <li wire:key="alert-{{ $alert->id }}" class="border-line border-t py-3 first:border-t-0 first:pt-0">
                         <p>{{ $alert->text }}</p>
                         @php($problem = Str::after($alert->key, 'problem:'))
-                        @if ($problem === 'city_unknown')
+                        @if (in_array($problem, ['phone_unclear', 'city_unclear'], true) && $canCorrect)
+                            <x-button variant="quiet" wire:click="openCorrection">{{ __("alerts.links.$problem") }}</x-button>
+                        @elseif ($problem === 'city_unknown')
                             <x-button variant="quiet" :href="route('settings.cities')">{{ __('alerts.links.city_unknown') }}</x-button>
                         @elseif (in_array($problem, ['courier_missing', 'courier_rejected'], true))
                             <x-button variant="quiet" :href="route('settings.connect')">{{ __("alerts.links.$problem") }}</x-button>
@@ -52,10 +55,16 @@
 
     <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         @if ($canConfirm)<x-button data-open="confirm-order">{{ __('order.confirm') }}</x-button>@endif
-        @if ($order->status === App\Enums\OrderStatus::Delivered && $order->paid_at === null)<x-button :variant="$retry ? 'second' : 'main'" wire:click="pay(true)">{{ __('tracking.mark_paid') }}</x-button>@endif
+        @if ($order->status === App\Enums\OrderStatus::Delivered && $order->isCash() && $order->paid_at === null)<x-button :variant="$retry ? 'second' : 'main'" wire:click="pay(true)">{{ __('tracking.mark_paid') }}</x-button>@endif
         <x-button variant="second" href="tel:{{ preg_replace('/[^\d+]/', '', $order->customer_phone) }}"><x-icon name="phone" class="size-5" />{{ __('order.call') }}</x-button>
+        @if ($canAutomate)<x-button variant="second" data-open="automate-order">{{ __('order.automate') }}</x-button>@endif
         @if ($canCancel)<x-button variant="second" data-open="cancel-order">{{ __('order.cancel') }}</x-button>@endif
     </div>
+    @if ($canAutomate)
+        <x-confirm id="automate-order" :title="__('order.automate_title')" :text="__('order.automate_text')">
+            <x-button class="sm:min-w-0!" data-close wire:click="automate">{{ __('order.automate_yes') }}</x-button>
+        </x-confirm>
+    @endif
     @if ($canConfirm)
         <x-confirm id="confirm-order" :title="__('order.confirm_title')" :text="__('order.confirm_text')">
             <x-button class="sm:min-w-0!" data-close wire:click="confirm">{{ __('order.confirm_yes') }}</x-button>
@@ -84,23 +93,37 @@
         </x-journey>
     </x-card>
 
-    <x-card :title="__('order.customer')">
+    <x-card id="customer" :title="__('order.customer')">
+        @if ($correcting && $canCorrect)
+            <form wire:submit="correct" class="flex flex-col gap-5" novalidate>
+                <x-customer-fields />
+                <div class="flex flex-col gap-3 sm:flex-row">
+                    <x-button variant="second" type="submit">{{ __('order.correct_save') }}</x-button>
+                    <x-button variant="quiet" wire:click="$set('correcting', false)">{{ __('ui.cancel') }}</x-button>
+                </div>
+            </form>
+        @else
         <dl class="grid gap-4 sm:grid-cols-2">
             @foreach (['name' => $order->customer_name, 'phone' => $order->customer_phone, 'city' => $order->city, 'address' => $order->address] as $word => $value)
                 <div><dt class="text-soft text-small">{{ __("order.fields.$word") }}</dt><dd class="font-medium wrap-anywhere">{{ $value }}</dd></div>
             @endforeach
+            <div><dt class="text-soft text-small">{{ __('order.store') }}</dt><dd class="font-medium wrap-anywhere">{{ $order->connection->name() }}</dd></div>
         </dl>
+        @if ($canCorrect)<x-button variant="quiet" class="mt-3" wire:click="openCorrection">{{ __('order.correct') }}</x-button>@endif
+        @endif
     </x-card>
 
     <x-card :title="__('order.products')">
         <ul>
             @foreach ($order->items as $item)
                 <li class="border-line flex justify-between gap-4 border-t py-3 first:border-t-0 first:pt-0"><span class="min-w-0 wrap-anywhere">{{ $item['quantity'] }} x {{ $item['name'] }}</span>
-                    <span class="whitespace-nowrap">{{ __('orders.amount', ['total' => number_format((float) $item['unit_price'] * $item['quantity'], 2, ',', "\u{a0}")]) }}</span></li>
+                    <span class="whitespace-nowrap">{{ $order->price((float) $item['unit_price'] * $item['quantity']) }}</span></li>
             @endforeach
         </ul>
-        <p class="border-line flex justify-between gap-4 border-t pt-3 font-semibold"><span>{{ __('order.total') }}</span><span class="whitespace-nowrap">{{ __('orders.amount', ['total' => $order->amount()]) }}</span></p>
-        @if ($order->status === App\Enums\OrderStatus::Delivered)
+        <p class="border-line flex justify-between gap-4 border-t pt-3 font-semibold"><span>{{ __('order.total') }}</span><span class="whitespace-nowrap">{{ $order->price() }}</span></p>
+        @if (! $order->isCash())
+            <p class="mt-3" data-money><x-badge tone="ok" icon="check">{{ __('order.already_paid') }}</x-badge></p>
+        @elseif ($order->status === App\Enums\OrderStatus::Delivered)
             <p class="mt-3 flex flex-wrap items-center gap-x-3" data-money>
                 <x-badge :tone="$order->paid_at ? 'ok' : 'wait'" :icon="$order->paid_at ? 'check' : 'clock'">{{ __($order->paid_at ? 'tracking.received' : 'tracking.to_receive') }}</x-badge>
                 @if ($order->paid_at)<span class="text-soft text-small">{{ App\Support\Text::date($order->paid_at) }}</span><x-button variant="quiet" wire:click="pay(false)">{{ __('order.not_paid') }}</x-button>@endif

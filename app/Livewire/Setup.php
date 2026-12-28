@@ -4,18 +4,14 @@ namespace App\Livewire;
 
 use App\Automations\Engine;
 use App\Automations\Templates;
-use App\Enums\ConnectionKind;
-use App\Enums\ConnectionState;
 use App\Enums\OrderStatus;
 use App\Models\Automation;
 use App\Models\Connection;
-use App\Models\Order;
 use App\Models\Seller;
 use App\Services\OrderFlow;
-use App\Stores\SimulatedStore;
+use App\Stores\FakeOrder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -32,10 +28,6 @@ class Setup extends Component
     public string $shopCity = '';
 
     public string $shopPhone = '';
-
-    /** Shown once, right after it is created. Reloading or leaving the page hides it for good. */
-    #[Locked]
-    public string $newKey = '';
 
     public string $template = 'confirm_ship';
 
@@ -57,9 +49,6 @@ class Setup extends Component
         $this->shopCity = (string) $seller->shop_city;
         $this->shopPhone = (string) $seller->shop_phone;
         $this->template = $this->automation()->template ?? 'confirm_ship';
-        if ($this->step === 2) {
-            $this->firstStoreKey();
-        }
     }
 
     public function saveShop()
@@ -80,42 +69,7 @@ class Setup extends Component
         return $this->goOn(2);
     }
 
-    /** Ready when the seller arrives. Only the visit that creates the key can show it. */
-    private function firstStoreKey(): void
-    {
-        $key = Str::random(40);
-        $store = Connection::ofKind(ConnectionKind::Ellectroma) ?? Connection::createOrFirst(['kind' => ConnectionKind::Ellectroma], ['credentials' => ['key' => $key]]);
-        $this->newKey = $store->wasRecentlyCreated ? $key : '';
-    }
-
-    public function createStoreKey(): void
-    {
-        $this->newKey = Str::random(40);
-        Connection::updateOrCreate(['kind' => ConnectionKind::Ellectroma], [
-            'credentials' => ['key' => $this->newKey],
-            'verified_at' => null,
-            'problem' => null,
-            'check_started_at' => null,
-        ]);
-    }
-
-    public function checkStore(): void
-    {
-        Connection::ofKind(ConnectionKind::Ellectroma)?->startCheck();
-    }
-
-    /** Called every few seconds while waiting. */
-    public function waitForStore(): void
-    {
-        Connection::ofKind(ConnectionKind::Ellectroma)?->giveUpCheck();
-    }
-
-    public function leaveStore()
-    {
-        return $this->goOn(3);
-    }
-
-    public function saveAutomation(OrderFlow $flow, SimulatedStore $store)
+    public function saveAutomation(OrderFlow $flow)
     {
         $this->validate(['template' => ['required', Rule::in(Templates::SETUP)]]);
 
@@ -129,21 +83,21 @@ class Setup extends Component
 
         // The test starts at once: nothing else can be done on the next step.
         if ($this->automation()->test_order_id === null) {
-            $this->startTest($flow, $store);
+            $this->startTest($flow);
         }
 
         return $this->goOn(5);
     }
 
-    public function startTest(OrderFlow $flow, SimulatedStore $store): void
+    public function startTest(OrderFlow $flow): void
     {
         $automation = $this->automation();
         if ($automation === null) {
             return;
         }
 
-        DB::transaction(function () use ($automation, $flow, $store) {
-            $order = $flow->startTest($store->readOrder(), $automation->version);
+        DB::transaction(function () use ($automation, $flow) {
+            $order = $flow->startTest(FakeOrder::make(), $automation->version);
             $automation->update(['test_order_id' => $order->id]);
         });
     }
@@ -180,7 +134,7 @@ class Setup extends Component
         $automation = $this->automation();
         $order = $this->step === 5 ? $automation?->testOrder?->load('steps') : null;
 
-        $store = $this->connection(ConnectionKind::Ellectroma);
+        $store = Connection::mainStore();
         $usable = Connection::usableCouriers();
         $finished = $this->testFinished($automation);
 
@@ -189,7 +143,7 @@ class Setup extends Component
             // A skipped step keeps its number instead of a tick.
             'done' => array_keys(array_filter([
                 1 => $this->seller()->shop_name !== null,
-                2 => $store?->state() === ConnectionState::Connected,
+                2 => $store?->verified_at !== null,
                 3 => $usable !== [],
                 4 => $automation !== null,
                 5 => (bool) $automation?->active,
@@ -202,7 +156,6 @@ class Setup extends Component
             'finished' => $finished,
             'success' => $finished && $automation->active,
             'courierMissing' => $this->courierMissing($automation),
-            'lastOrder' => $this->step === 2 ? Order::whereNotNull('connection_id')->latest('id')->first() : null,
         ])->title(__('setup.title'));
     }
 
@@ -216,11 +169,6 @@ class Setup extends Component
     private function seller(): Seller
     {
         return Auth::user();
-    }
-
-    private function connection(ConnectionKind $kind): ?Connection
-    {
-        return Connection::ofKind($kind);
     }
 
     private function automation(): ?Automation

@@ -194,6 +194,7 @@ async function keyboard() {
     await press(/^Terminé/);
     await lands(/^Alors\s*Attendre 2 heures/);
     await press(/^\+ Ajouter une étape/);
+    await lands(/^Que faire ensuite/);
     await press(/^Envoyer un message/);
     await lands(/^Envoyer un message$/);
     await reach(/^Message au client/);

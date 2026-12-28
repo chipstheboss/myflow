@@ -10,8 +10,8 @@ use App\Enums\ParcelStatus;
 use App\Models\Automation;
 use App\Models\Order;
 use App\Services\OrderFlow;
+use App\Stores\FakeOrder;
 use App\Stores\IncomingOrder;
-use App\Stores\SimulatedStore;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -33,10 +33,10 @@ class TestAutomation extends Component
     /** @var array<string, mixed> the fake order. The phone number is not in it, so nobody can type a real one. */
     public array $form = [];
 
-    public function mount(int $automation, SimulatedStore $store)
+    public function mount(int $automation)
     {
         $this->automationId = Automation::findOrFail($automation)->id;
-        $order = $store->readOrder();
+        $order = FakeOrder::make();
         $this->form = [
             'client' => $order->customerName, 'produit' => $order->items[0]['name'], 'total' => str_replace('.', ',', $order->total),
             'ville' => $order->city, 'adresse' => $order->address,
@@ -45,7 +45,7 @@ class TestAutomation extends Component
         return $this->unfinished();
     }
 
-    public function start(OrderFlow $flow, SimulatedStore $store)
+    public function start(OrderFlow $flow)
     {
         if ($redirect = $this->unfinished()) {
             return $redirect;
@@ -57,7 +57,7 @@ class TestAutomation extends Component
             'form.total' => ['required', 'string', 'regex:/^\d{1,7}([.,]\d{1,2})?$/D'],
         ]);
 
-        $fake = $store->readOrder();
+        $fake = FakeOrder::make();
         $total = str_replace(',', '.', $this->form['total']);
         $this->orderId = $flow->startTest(new IncomingOrder(
             $fake->number, (string) $this->form['client'], $fake->customerPhone, (string) $this->form['ville'], (string) $this->form['adresse'], $total,

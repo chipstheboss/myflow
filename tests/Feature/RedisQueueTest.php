@@ -6,7 +6,7 @@ use App\Automations\Templates;
 use App\Models\Order;
 use App\Models\Seller;
 use App\Services\OrderFlow;
-use App\Stores\SimulatedStore;
+use App\Stores\FakeOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -23,7 +23,7 @@ class RedisQueueTest extends TestCase
         $this->actingAs(Seller::factory()->create(['shop_name' => 'Boutique Essai'])->fresh());
         $automation = Templates::for('confirm_only');
 
-        $order = app(OrderFlow::class)->startTest((new SimulatedStore)->readOrder(), $automation->version);
+        $order = app(OrderFlow::class)->startTest(FakeOrder::make(), $automation->version);
 
         $this->assertSame(1, Queue::connection('redis')->size());
         $this->assertSame('received', Order::sole()->status->value);

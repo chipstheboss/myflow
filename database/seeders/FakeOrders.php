@@ -9,6 +9,7 @@ use App\Models\Automation;
 use App\Models\Connection;
 use App\Models\Order;
 use App\Models\Seller;
+use App\Stores\Stores;
 use App\Support\Tenant;
 use App\Support\Text;
 use Illuminate\Support\Facades\DB;
@@ -41,8 +42,7 @@ class FakeOrders
 
     private static function write(Seller $seller, int $count, int $days): void
     {
-        $store = Connection::where('kind', 'ellectroma')->first()
-            ?? Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => Str::random(40)], 'verified_at' => now(), 'simulated' => true]);
+        $store = Connection::mainStore() ?? tap(Connection::addStore(Stores::codes()[0], Str::random(40)))->update(['verified_at' => now(), 'simulated' => true]);
         $automation = Automation::whereNotNull('version_id')->first() ?? tap(Templates::for('confirm_ship'))->refresh();
         $companies = Couriers::codes();
         $batch = Str::upper(Str::random(4));
@@ -67,7 +67,7 @@ class FakeOrders
             $city = self::CITIES[$i * 5 % 13];
             $tracking = $confirmed === null ? null : sprintf('FX%s%05d', $batch, $i);
             $orders[$number] = [
-                'seller_id' => $seller->id, 'connection_id' => $store->id, 'number' => $number, 'is_test' => false, 'customer_name' => $name, 'customer_phone' => $phone,
+                'seller_id' => $seller->id, 'connection_id' => $store->id, 'number' => $number, 'external_id' => $number, 'is_test' => false, 'customer_name' => $name, 'customer_phone' => $phone,
                 'city' => $city, 'address' => ($i + 1).' rue de l’Exemple', 'total' => array_sum(array_map(fn ($item) => $item['quantity'] * $item['unit_price'], $items)),
                 'items' => json_encode($items), 'status' => $status->value, 'status_changed_at' => $delivered ?? $out ?? $shipped ?? $confirmed ?? $created->copy()->addMinutes(20),
                 'tracking_number' => $tracking, 'confirmed_at' => $confirmed, 'answered_at' => $confirmed, 'shipped_at' => $shipped, 'out_for_delivery_at' => $out, 'delivered_at' => $delivered,

@@ -53,7 +53,7 @@ final class Figures
     /** Whatever the period: money does not become less due with time. */
     public static function cash(): object
     {
-        return self::real()->where('status', 'delivered')->whereNull('paid_at')->selectRaw('count(*) AS orders, coalesce(sum(total), 0) AS total')->toBase()->first();
+        return self::real()->cash()->where('status', 'delivered')->whereNull('paid_at')->selectRaw('count(*) AS orders, coalesce(sum(total), 0) AS total')->toBase()->first();
     }
 
     /** @return Collection<int, object> */
@@ -99,7 +99,7 @@ final class Figures
     public function byAutomation(): Collection
     {
         $failed = "automation_runs.status = 'failed' OR (automation_runs.status = 'stopped'
-            AND automation_runs.reason IN ('uncertain', 'refused', 'address_incomplete', 'not_confirmed', 'limit')
+            AND automation_runs.reason IN ('uncertain', 'refused', 'address_incomplete', 'other_currency', 'not_confirmed', 'limit')
             AND NOT (automation_runs.reason = 'uncertain' AND EXISTS (SELECT 1 FROM parcels WHERE parcels.order_id = orders.id AND parcels.status IN ('created', 'cancelled'))))";
         $counts = AutomationRun::join('orders', 'orders.id', '=', 'automation_runs.order_id')
             ->whereNotNull('orders.connection_id')->where('orders.is_test', false)

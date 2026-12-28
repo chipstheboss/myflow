@@ -7,7 +7,7 @@ use App\Enums\OrderStatus;
 use App\Models\Connection;
 use App\Models\Seller;
 use App\Services\OrderFlow;
-use App\Stores\SimulatedStore;
+use App\Stores\FakeOrder;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Lang;
@@ -31,9 +31,9 @@ class PagesTest extends TestCase
 
         return app(Tenant::class)->run($seller->id, function () {
             Templates::activate(Templates::for('confirm_only'));
-            $store = Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x'], 'problem' => 'bad_time']);
+            $store = Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x'], 'problem' => 'bad_time']);
 
-            return app(OrderFlow::class)->receive((new SimulatedStore)->readOrder(), $store->id)->number;
+            return app(OrderFlow::class)->receive(FakeOrder::make(), $store->id)->number;
         });
     }
 

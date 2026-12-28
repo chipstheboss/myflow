@@ -5,21 +5,27 @@ namespace App\Models;
 use App\Couriers\Couriers;
 use App\Enums\ConnectionKind;
 use App\Enums\ConnectionState;
+use App\Enums\StoreMode;
 use App\Models\Concerns\BelongsToSeller;
+use App\Stores\Store;
+use App\Stores\Stores;
 use App\Support\Tenant;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use SensitiveParameter;
 
 class Connection extends Model
 {
     use BelongsToSeller, HasUlids;
 
-    protected $fillable = ['kind', 'company', 'credentials', 'cities', 'check_started_at', 'verified_at', 'simulated', 'problem', 'paused_until'];
+    protected $fillable = ['kind', 'company', 'name', 'send_problem', 'credentials', 'cities', 'check_started_at', 'verified_at', 'simulated', 'problem', 'paused_until'];
 
     protected $hidden = ['credentials'];
 
-    protected $attributes = ['check_started_at' => null, 'verified_at' => null, 'problem' => null, 'simulated' => false, 'company' => '', 'cities' => null, 'paused_until' => null];
+    protected $attributes = ['check_started_at' => null, 'verified_at' => null, 'problem' => null, 'simulated' => false, 'company' => '', 'cities' => null, 'paused_until' => null, 'name' => null, 'send_problem' => null];
 
     public $incrementing = true;
 
@@ -43,9 +49,102 @@ class Connection extends Model
         ];
     }
 
-    public static function ofKind(ConnectionKind $kind): ?self
+    /** @return Collection<int, self> every store, even disconnected: their orders are still here */
+    public static function stores(): Collection
     {
-        return self::where('kind', $kind)->first();
+        return self::where('kind', ConnectionKind::Store)->whereIn('company', Stores::codes())->oldest('id')->get();
+    }
+
+    /** The one to show when there is room for only one: a store that works, else the last one chosen. */
+    public static function mainStore(): ?self
+    {
+        $stores = self::stores()->filter->hasAccess();
+
+        return $stores->first(fn (self $store) => $store->verified_at !== null) ?? $stores->last();
+    }
+
+    /**
+     * Its key is only known here.
+     *
+     * @param  bool  $replace  in the guided setup, a store chosen just before and never used becomes this one.
+     *                         Elsewhere it stays: its key may already be in someone's hands.
+     */
+    public static function addStore(string $type, #[SensitiveParameter] string $key, bool $replace = false): self
+    {
+        $store = app(Stores::class)->find($type) ?? abort(404);
+        if ($store->mode() === StoreMode::ByHand && $same = self::where(['kind' => ConnectionKind::Store, 'company' => $type])->oldest('id')->first()) {
+            // One notebook is enough.
+            $same->reconnect($key);
+
+            return $same;
+        }
+        $unused = ! $replace ? null : self::stores()->first(fn (self $one) => $one->hasAccess() && $one->untouched() && Order::where('connection_id', $one->id)->doesntExist());
+        $shop = $store->mode() === StoreMode::Sends && ! $store->isSimulated() ? (string) Seller::whereKey(app(Tenant::class)->id())->value('shop_name') : '';
+        $connection = $unused ?? new self(['kind' => ConnectionKind::Store]);
+        $connection->fill(['company' => $type, 'name' => self::freeName($shop ?: $store->name(), $unused?->id)])->reconnect($key);
+
+        return $connection;
+    }
+
+    public static function freeName(string $name, ?int $except = null): string
+    {
+        $taken = self::where('kind', ConnectionKind::Store)->when($except, fn ($query) => $query->whereKeyNot($except))->pluck('name')->all();
+        $free = $name = Str::limit($name, 50, '');
+        for ($i = 2; in_array($free, $taken, true); $i++) {
+            $free = "$name $i";
+        }
+
+        return $free;
+    }
+
+    /** Chosen, but nothing ever arrived and nothing was asked. */
+    private function untouched(): bool
+    {
+        return $this->verified_at === null && $this->problem === null && $this->check_started_at === null;
+    }
+
+    /** A new key: the old one stops working. The address and the orders stay the same. */
+    public function reconnect(#[SensitiveParameter] string $key): void
+    {
+        $store = $this->store();
+        $sends = $store->mode() === StoreMode::Sends;
+        $this->fill([
+            'credentials' => ['key' => $key] + ($this->credentials ?? []), 'problem' => null, 'send_problem' => null, 'check_started_at' => null, 'paused_until' => null,
+            // Nothing to wait for when the seller brings the orders.
+            'verified_at' => $sends ? null : now(), 'simulated' => $store->isSimulated(),
+        ])->save();
+    }
+
+    /** Change one thing the seller fills in, and keep the rest. */
+    public function giveAccess(string $field, #[SensitiveParameter] string $value): void
+    {
+        DB::transaction(function () use ($field, $value) {
+            $fresh = self::lockForUpdate()->findOrFail($this->id);
+            abort_unless($fresh->hasAccess(), 404);
+            $fresh->update(['credentials' => array_filter([$field => $value] + $fresh->credentials, fn ($one) => $one !== ''), 'send_problem' => null, 'paused_until' => null]);
+        });
+        $this->refresh();
+    }
+
+    public function store(): ?Store
+    {
+        return app(Stores::class)->find($this->company);
+    }
+
+    public function statusSent(): void
+    {
+        $this->write(['send_problem' => null, 'paused_until' => null]);
+    }
+
+    public function statusNotSent(string $problem): void
+    {
+        $this->write(['send_problem' => $problem]);
+    }
+
+    /** What the seller must fix first. */
+    public function issue(): ?string
+    {
+        return $this->problem ?? $this->send_problem;
     }
 
     public static function courier(string $company): ?self
@@ -86,13 +185,13 @@ class Connection extends Model
 
     public function name(): string
     {
-        return $this->kind === ConnectionKind::Courier ? (app(Couriers::class)->find($this->company)?->name() ?? '') : __('connections.ellectroma');
+        return $this->kind === ConnectionKind::Courier ? (app(Couriers::class)->find($this->company)?->name() ?? '') : ($this->name ?? $this->store()?->name() ?? '');
     }
 
     public function state(): ConnectionState
     {
         return match (true) {
-            $this->problem !== null => ConnectionState::Problem,
+            $this->issue() !== null => ConnectionState::Problem,
             $this->verified_at !== null => ConnectionState::Connected,
             default => ConnectionState::None,
         };
@@ -128,14 +227,14 @@ class Connection extends Model
     }
 
     /**
-     * Forget the access details. The row stays, because its parcels and the address given to the company belong to it:
-     * connected again, the parcels on their way are followed again.
+     * Forget the access details. The row stays, because its orders or parcels and its address belong to it:
+     * connected again, everything continues.
      */
     public function disconnect(): void
     {
         DB::transaction(function () {
             self::lockForUpdate()->findOrFail($this->id)->update([
-                'credentials' => [], 'verified_at' => null, 'problem' => null, 'check_started_at' => null, 'simulated' => false, 'cities' => null, 'paused_until' => null,
+                'credentials' => [], 'verified_at' => null, 'problem' => null, 'send_problem' => null, 'check_started_at' => null, 'simulated' => false, 'cities' => null, 'paused_until' => null,
             ]);
             // Never replaced by another company here: the seller chooses.
             $this->kind === ConnectionKind::Courier && Seller::whereKey($this->seller_id)->where('courier', $this->company)->update(['courier' => null]);
@@ -151,7 +250,7 @@ class Connection extends Model
     /** Where the seller manages or repairs it. */
     public function link(): string
     {
-        return $this->kind === ConnectionKind::Courier ? route('settings.connect', ['livreur' => $this->company]) : route('setup', 2);
+        return $this->kind === ConnectionKind::Courier ? route('settings.connect', ['livreur' => $this->company]) : route('settings.store', $this->id);
     }
 
     /**
@@ -168,7 +267,7 @@ class Connection extends Model
     public function giveUpCheck(): void
     {
         self::whereKey($this->id)
-            ->where('check_started_at', '<', now()->subSeconds(config('myflow.store_check_seconds')))
+            ->where('check_started_at', '<', now()->subSeconds(config('stores.check_seconds')))
             ->update(['check_started_at' => null, 'problem' => 'no_order']);
     }
 

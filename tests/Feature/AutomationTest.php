@@ -73,7 +73,7 @@ class AutomationTest extends TestCase
 
         $this->seller = Seller::factory()->create(['shop_name' => 'Boutique Essai'])->fresh();
         $this->actingAs($this->seller);
-        $this->store = Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x']]);
+        $this->store = Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x']]);
         // A company the application has never heard of: automations must not notice.
         Connection::create(['kind' => 'courier', 'company' => 'spy', 'credentials' => ['key' => 'x'], 'cities' => $this->courier->cities([])])->succeeded(true);
         $this->seller->update(['courier' => 'spy']);
@@ -426,7 +426,7 @@ class AutomationTest extends TestCase
         $this->flow()->customerReplied($order, true);
         $this->work();
         $this->assertSame([], $this->courier->made);
-        $this->assertSame(__("alerts.$problem", ['number' => 'EL-1', 'company' => 'Livreur Espion']), Alert::sole()->text);
+        $this->assertSame(__("alerts.$problem", ['number' => 'EL-1', 'company' => 'Livreur Espion']), Alert::whereNull('done_at')->sole()->text);
         $this->assertSame(OrderStatus::Confirmed, $order->fresh()->status);
     }
 
@@ -435,9 +435,22 @@ class AutomationTest extends TestCase
         return [
             'no street' => [['address' => '12'], 'address_incomplete'],
             'only numbers' => [['address' => '12345 6789 10'], 'address_incomplete'],
-            'bad phone' => [['customerPhone' => '12'], 'address_incomplete'],
             'unknown city' => [['city' => 'Paris'], 'city_unknown'],
         ];
+    }
+
+    public function test_an_unclear_phone_receives_nothing_until_the_seller_corrects_it(): void
+    {
+        $this->turnOn('confirm_ship');
+        $order = $this->order(with: ['customerPhone' => '12']);
+        $this->work();
+        $this->assertSame([[], OrderStatus::Received], [$this->messenger->sent, $order->fresh()->status]);
+        $this->assertSame(__('alerts.phone_unclear', ['number' => 'EL-1']), Alert::whereNull('done_at')->sole()->text);
+
+        $this->assertTrue($this->flow()->correct($order, 'Client Essai', '06 00 00 00 00', 'Rabat', '1 rue de l’Exemple'));
+        $this->work();
+        $this->assertSame([1, OrderStatus::AwaitingReply, '+212600000000'], [count($this->messenger->sent), $order->fresh()->status, $order->fresh()->customer_phone]);
+        $this->assertSame(0, Alert::whereNull('done_at')->count());
     }
 
     public function test_no_parcel_before_the_order_is_confirmed(): void

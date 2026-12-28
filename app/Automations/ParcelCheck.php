@@ -4,6 +4,7 @@ namespace App\Automations;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Support\Phone;
 
 class ParcelCheck
 {
@@ -15,7 +16,9 @@ class ParcelCheck
             // A street or a place, not only a number or a word.
             mb_strlen(trim($order->address)) < 10 || ! preg_match('/\pL{3}/u', $order->address),
             trim($order->customer_name) === '' || trim($order->city) === '',
-            ! preg_match('/^(\+212|00212|0)[5-8]\d{8}$/D', (string) preg_replace('/[\s.\-]/', '', $order->customer_phone)) => 'address_incomplete',
+            Phone::clean($order->customer_phone) === null => 'address_incomplete',
+            // The company collects dirhams.
+            $order->currency !== 'MAD' => 'other_currency',
             default => null,
         };
     }

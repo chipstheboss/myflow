@@ -13,6 +13,8 @@ return [
         'email' => ['unique' => 'Un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez une autre adresse.'],
         'password' => ['min' => ['string' => 'Ce mot de passe est trop court. Écrivez au moins :min caractères.']],
         'shopPhone' => ['regex' => 'Ce numéro n’est pas marocain. Écrivez-le comme 06 12 34 56 78.'],
+        'total' => ['regex' => 'Ce montant n’est pas lisible. Écrivez-le en chiffres, par exemple 249,50.'],
+        'quantity' => ['regex' => 'Écrivez un nombre entre 1 et 999.'],
         'form.total' => ['required' => 'Le montant est vide. Écrivez un montant en chiffres, par exemple 300.', 'regex' => 'Ce montant n’est pas lisible. Écrivez-le en chiffres, par exemple 249,50.'],
         'access.key' => ['required' => 'La clé manque. Copiez-la depuis votre compte chez ce livreur, puis collez-la ici.'],
         'access.customer_number' => ['required' => 'Le numéro client manque. Copiez-le depuis votre compte chez ce livreur, puis collez-le ici.'],

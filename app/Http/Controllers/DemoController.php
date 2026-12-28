@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Couriers\Couriers;
 use App\Couriers\Demo\DemoCompany;
-use App\Enums\ConnectionKind;
 use App\Enums\CourierFeature;
 use App\Enums\OrderStatus;
 use App\Jobs\SendDemoUpdate;
@@ -13,7 +12,7 @@ use App\Models\DemoParcel;
 use App\Models\Order;
 use App\Models\Parcel;
 use App\Services\OrderFlow;
-use App\Stores\SimulatedStore;
+use App\Stores\FakeOrder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +26,7 @@ class DemoController
         $parcels = Parcel::with(['order', 'updates'])->whereIn('tracking_number', $demo->pluck('tracking_number'))->get()->keyBy('tracking_number');
 
         return view('pages.demo', [
-            'store' => Connection::ofKind(ConnectionKind::Ellectroma),
+            'store' => Connection::mainStore(),
             'orders' => Order::where('is_test', true)->whereNotNull('connection_id')->whereNotIn('id', $parcels->pluck('order_id'))
                 ->whereIn('status', [OrderStatus::Received, OrderStatus::AwaitingReply, OrderStatus::ToCall, OrderStatus::Confirmed])->latest('id')->limit(5)->get(),
             // A parcel whose creation got no answer is not linked to its order yet.
@@ -38,10 +37,10 @@ class DemoController
         ]);
     }
 
-    public function order(OrderFlow $flow, SimulatedStore $store): RedirectResponse
+    public function order(OrderFlow $flow): RedirectResponse
     {
-        $connection = Connection::ofKind(ConnectionKind::Ellectroma) ?? abort(404);
-        $order = $flow->receive($store->readOrder(), $connection->id);
+        $connection = Connection::mainStore() ?? abort(404);
+        $order = $flow->receive(FakeOrder::make(), $connection->id);
 
         return redirect()->route('demo')->with('success', __('demo.ordered', ['number' => $order->number]));
     }

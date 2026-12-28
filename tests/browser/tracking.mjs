@@ -146,6 +146,7 @@ async function retry() {
     await page.getByLabel('Ville').fill('Rabat');
     await page.getByLabel('Téléphone').fill('06 00 00 00 00');
     await tap('Continuer');
+    await page.getByRole('button', { name: /Mon propre site/ }).tap();
     await page.getByLabel('Clé secrète', { exact: true }).waitFor();
     await connect('fausse-cle-b-1234', 'connected');
     // The simulated company writes Casablanca its own way

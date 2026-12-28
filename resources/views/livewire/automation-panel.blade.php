@@ -13,6 +13,20 @@
     @foreach (\App\Automations\Definition::FIELDS as $field)
         <button type="button" wire:click="addCondition('{{ $field }}')" class="border-line rounded-control min-h-touch hover:border-brand cursor-pointer border px-4 py-3 text-left font-semibold">{{ __("editor.panel.$field") }}</button>
     @endforeach
+@elseif ($panel === 'stores')
+    <fieldset class="flex flex-col gap-2">
+        <legend class="sr-only">{{ __('editor.panel.stores') }}</legend>
+        <x-option name="all" wire:model.live="form.all" value="1" :note="__('editor.all_stores_note')">{{ Str::ucfirst(__('editor.all_stores')) }}</x-option>
+        <x-option name="all" wire:model.live="form.all" value="0">{{ __('editor.some_stores') }}</x-option>
+    </fieldset>
+    @if (($form['all'] ?? '1') === '0')
+        <fieldset class="flex flex-col gap-2">
+            <legend class="sr-only">{{ __('editor.some_stores') }}</legend>
+            @foreach ($stores as $id => $store)
+                <x-option type="checkbox" name="ids" wire:model.live="form.ids" :value="$id">{{ $store }}</x-option>
+            @endforeach
+        </fieldset>
+    @endif
 @elseif ($panel === 'when')
     <fieldset class="flex flex-col gap-2">
         <legend class="sr-only">{{ __('editor.panel.when') }}</legend>
@@ -78,7 +92,7 @@
     <p role="alert" class="text-bad flex gap-2 font-medium"><x-icon name="alert" class="size-5" />{{ $problem }}</p>
 @endif
 
-@if ($part !== null || $panel === 'when')
+@if ($part !== null || in_array($panel, ['when', 'stores'], true))
     <div class="flex flex-col gap-1 pt-2">
         <x-button variant="second" class="sm:w-full!" data-close>{{ __('editor.done') }}</x-button>
         @if ($part !== null)

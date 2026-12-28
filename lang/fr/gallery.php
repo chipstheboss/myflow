@@ -24,13 +24,13 @@ return [
     'statuses' => 'Statuts',
     'journey' => 'Parcours de la commande',
     'stops' => [
-        ['Boutique', 'Commande reçue d’Ellectroma'],
+        ['Boutique', 'Commande reçue de votre site'],
         ['Confirmation', 'Le client a répondu Oui'],
         ['Livraison', 'Le livreur est en route vers Rabat'],
         ['Livrée', 'Le client paiera 249,00 DH'],
     ],
     'problem_stops' => [
-        ['Boutique', 'Commande reçue d’Ellectroma'],
+        ['Boutique', 'Commande reçue de votre site'],
         ['Colis', 'Le livreur n’a pas répondu. Votre commande est bien enregistrée. Réessayez dans quelques minutes.'],
         ['Livraison', null],
         ['Rappel', 'Pas envoyé : le client a déjà répondu.'],

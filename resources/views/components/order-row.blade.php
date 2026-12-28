@@ -5,7 +5,7 @@
         <p class="text-soft text-small">{{ $order->customer_name }}, {{ $order->city }}</p>
     </div>
     <div class="flex items-center gap-3">
-        <span class="font-medium whitespace-nowrap">{{ __('orders.amount', ['total' => $order->amount()]) }}</span>
+        <span class="font-medium whitespace-nowrap">{{ $order->price() }}</span>
         <x-status :status="$order->status" />
     </div>
 </li>

@@ -16,6 +16,9 @@ use App\Models\AutomationVersion;
 use App\Models\Order;
 use App\Models\Parcel;
 use App\Stores\IncomingOrder;
+use App\Stores\OrderChange;
+use App\Support\Cities;
+use App\Support\Phone;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
@@ -25,18 +28,31 @@ class OrderFlow
 {
     public function __construct(private OrderWriter $writer, private Engine $engine) {}
 
-    /** Save an order once. Sending it again returns the first one and starts nothing. */
-    public function receive(IncomingOrder $incoming, ?int $connectionId, ?AutomationVersion $tested = null): Order
+    /**
+     * Save an order once. Sending it again returns the first one and starts nothing.
+     *
+     * @param  bool  $imported  it was placed before MyFlow knew it
+     * @param  bool  $start  false: automations leave it alone, until the seller decides otherwise
+     */
+    public function receive(IncomingOrder $incoming, ?int $connectionId, ?AutomationVersion $tested = null, bool $simulated = false, bool $imported = false, bool $start = true): Order
     {
-        return DB::transaction(function () use ($incoming, $connectionId, $tested) {
+        return DB::transaction(function () use ($incoming, $connectionId, $tested, $simulated, $imported, $start) {
             $order = Order::createOrFirst(
-                ['connection_id' => $connectionId, 'number' => $incoming->number],
+                ['connection_id' => $connectionId, 'external_id' => $incoming->id],
                 [
-                    'is_test' => $incoming->isTest,
+                    'number' => $incoming->number,
+                    // A simulated store only has fake customers.
+                    'is_test' => $incoming->isTest || $simulated,
+                    'currency' => $incoming->currency,
+                    'payment_method' => $incoming->payment,
+                    'ordered_at' => $incoming->date,
+                    'automated' => $start,
+                    // An old order keeps its place in the lists and the figures.
+                    ...($imported && $incoming->date !== null ? ['created_at' => now()->min($incoming->date)] : []),
                     'test_version_id' => $tested?->id,
                     'customer_name' => $incoming->customerName,
-                    'customer_phone' => $incoming->customerPhone,
-                    'city' => $incoming->city,
+                    'customer_phone' => Phone::clean($incoming->customerPhone) ?? $incoming->customerPhone,
+                    'city' => trim($incoming->city),
                     'address' => $incoming->address,
                     'total' => $incoming->total,
                     'items' => $incoming->items,
@@ -47,7 +63,13 @@ class OrderFlow
 
             if ($order->wasRecentlyCreated) {
                 $this->writer->record($order, 'received', 'store', $order->connection_id === null);
-                $this->engine->emit($order, OrderEventType::Received);
+                if ($connectionId !== null) {
+                    $this->recogniseCity($order);
+                    $this->checkContact($order);
+                }
+                if ($start) {
+                    $this->engine->emit($order, OrderEventType::Received);
+                }
             }
 
             return $order;
@@ -109,6 +131,109 @@ class OrderFlow
         $parcel = Parcel::where(['order_id' => $order->id, 'company' => TestCourier::CODE])->firstOrFail();
 
         return app(ParcelTracker::class)->apply($parcel->id, new StatusNews($parcel->tracking_number, $status, __("couriers.status.{$status->value}")));
+    }
+
+    /** The seller wants their automations to handle an imported order after all. */
+    public function automate(Order $order): bool
+    {
+        return $this->locked($order, function (Order $order) {
+            if ($order->automated) {
+                return false;
+            }
+            $order->automated = true;
+            $order->save();
+            if ($order->status === OrderStatus::Received) {
+                $this->engine->emit($order, OrderEventType::Received);
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * The store corrected or cancelled its order. Older news, and our own status coming back, change nothing.
+     * Once a parcel exists, only the seller can decide what to do.
+     */
+    public function storeChanged(Order $order, OrderChange $change, DateTimeInterface $at): bool
+    {
+        return $this->locked($order, function (Order $order) use ($change, $at) {
+            if ($order->store_changed_at?->gt($at) || app(StoreOutbox::class)->isEcho($order, null, $change->cause)) {
+                return false;
+            }
+            $order->store_changed_at = $at;
+            // The store often repeats the whole order: only what is new counts. Something unclear never replaces something clear.
+            $phone = $change->phone === null ? null : (Phone::clean($change->phone) ?? (Phone::clean($order->customer_phone) === null ? $change->phone : null));
+            $city = $change->city === null ? null : (Cities::recognise($change->city) ?? ($order->city_unclear ? trim($change->city) : null));
+            $new = array_filter(['customer_name' => $change->name, 'customer_phone' => $phone, 'city' => $city, 'address' => $change->address], fn (?string $value, string $field) => $value !== null && trim($value) !== '' && $value !== $order->$field, ARRAY_FILTER_USE_BOTH);
+            $cancel = $change->status === OrderStatus::Cancelled && $order->status !== OrderStatus::Cancelled
+                && ! app(StoreOutbox::class)->isEcho($order, $change->status, null);
+            if ($new === [] && ! $cancel) {
+                $order->save();
+
+                return false;
+            }
+            if (Parcel::where('order_id', $order->id)->exists()) {
+                $order->save();
+                $this->writer->record($order, 'store_change_late', 'store');
+                Alerts::waiting($order, $cancel ? 'store_cancel_late' : 'store_change_late');
+
+                return false;
+            }
+
+            $order->fill($new)->save();
+            if ($new !== []) {
+                $this->writer->record($order, 'changed_by_store', 'store');
+                $this->contactChanged($order, isset($new['city']));
+            }
+            if ($cancel && $this->writer->change($order, OrderStatus::Cancelled, tellStore: false)) {
+                $this->writer->record($order, 'cancelled_by_store', 'store');
+                Alerts::handledBySeller($order);
+                $this->engine->settle($order);
+            }
+
+            return true;
+        });
+    }
+
+    /** The seller corrected the customer, before any parcel. What they wrote is right, even a city we do not know. */
+    public function correct(Order $order, string $name, string $phone, string $city, string $address): bool
+    {
+        return $this->locked($order, function (Order $order) use ($name, $phone, $city, $address) {
+            if (Parcel::where('order_id', $order->id)->exists() || $order->status === OrderStatus::Cancelled) {
+                return false;
+            }
+            $order->fill([
+                'customer_name' => $name, 'customer_phone' => Phone::clean($phone) ?? $phone, 'address' => $address,
+                'city' => Cities::recognise($city) ?? $city, 'city_unclear' => false,
+            ])->save();
+            $this->writer->record($order, 'corrected', 'seller');
+            $this->contactChanged($order, false);
+
+            return true;
+        });
+    }
+
+    private function contactChanged(Order $order, bool $city): void
+    {
+        if ($city) {
+            $this->recogniseCity($order);
+        }
+        $this->checkContact($order);
+        $this->engine->resumeBlocked($order);
+    }
+
+    private function recogniseCity(Order $order): void
+    {
+        $known = Cities::recognise($order->city);
+        $order->fill(['city' => $known ?? $order->city, 'city_unclear' => $known === null])->save();
+    }
+
+    /** What is not clear waits for the seller in "À traiter": nothing is guessed. */
+    private function checkContact(Order $order): void
+    {
+        foreach (['phone_unclear' => Phone::clean($order->customer_phone) === null, 'city_unclear' => $order->city_unclear] as $problem => $unclear) {
+            $unclear ? Alerts::waiting($order, $problem) : Alerts::solved($order, [$problem]);
+        }
     }
 
     public function customerReplied(Order $order, bool $yes): bool
@@ -186,7 +311,7 @@ class OrderFlow
     public function markPaid(Order $order, bool $paid): bool
     {
         return $this->locked($order, function (Order $order) use ($paid) {
-            if ($order->status !== OrderStatus::Delivered || ($order->paid_at !== null) === $paid) {
+            if ($order->status !== OrderStatus::Delivered || ! $order->isCash() || ($order->paid_at !== null) === $paid) {
                 return false;
             }
             $order->paid_at = $paid ? now() : null;

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\OrderStatus;
 use App\Livewire\ConnectCourier;
+use App\Livewire\ConnectStore;
 use App\Livewire\Setup;
 use App\Models\Automation;
 use App\Models\Connection;
@@ -35,6 +36,11 @@ class SetupTest extends TestCase
         Livewire::test(ConnectCourier::class, ['setup' => true])->call('choose', 'demo_a')->set('access.key', self::KEY)->call('check')->assertRedirect(route('setup'));
     }
 
+    private function chooseSite()
+    {
+        return Livewire::test(ConnectStore::class, ['setup' => true])->call('choose', 'custom_site');
+    }
+
     private function at(int $step)
     {
         return Livewire::test(Setup::class, ['step' => $step]);
@@ -48,7 +54,7 @@ class SetupTest extends TestCase
             ->call('saveShop')->assertHasNoErrors()->assertRedirect(route('setup', 2));
 
         $this->assertSame('+212600000000', $seller->fresh()->shop_phone);
-        $this->get('/configuration')->assertOk()->assertSee(__('setup.store.heading'));
+        $this->get('/configuration')->assertOk()->assertSee(__('stores.choose.title'));
         $this->get('/configuration/1')->assertSee('Ma boutique');
     }
 
@@ -73,7 +79,7 @@ class SetupTest extends TestCase
     public function test_the_store_key_is_shown_once_and_stored_encrypted(): void
     {
         $this->seller();
-        $page = $this->at(2);
+        $page = $this->chooseSite();
         $key = $page->get('newKey');
 
         $this->assertSame(40, strlen($key));
@@ -86,16 +92,16 @@ class SetupTest extends TestCase
     public function test_waiting_too_long_explains_what_to_check(): void
     {
         $this->seller();
-        $page = $this->at(2)->call('checkStore')->assertSee(__('setup.store.waiting'));
-        $page->call('waitForStore')->assertSee(__('setup.store.waiting'));
+        $page = $this->chooseSite()->call('check')->assertSee(__('setup.store.waiting'));
+        $page->call('waitForOrder')->assertSee(__('setup.store.waiting'));
         $this->travel(3)->minutes();
-        $page->call('waitForStore')->assertSee(__('connections.problem.no_order.1'));
+        $page->call('waitForOrder')->assertSee(__('connections.problem.no_order.1', ['name' => 'Boutique Essai']));
     }
 
     public function test_an_order_arriving_during_the_check_is_not_overwritten(): void
     {
         $this->seller();
-        $this->at(2);
+        $this->chooseSite();
         $readBefore = Connection::sole();
         Connection::sole()->succeeded();
 
@@ -146,7 +152,7 @@ class SetupTest extends TestCase
         $page->call('activate')->assertRedirect(route('setup', 5));
         $this->get('/configuration/5')->assertSeeInOrder([__('setup.success.heading'), __('automations.confirm_ship.name'), __('setup.success.store_missing')])
             ->assertSee('data-success', false)->assertSee(__('pages.simulated'))->assertSee(__('setup.success.connect_store'));
-        Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x'], 'verified_at' => now()]);
+        Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x'], 'verified_at' => now()]);
         $this->get('/configuration/5')->assertSee(__('setup.success.ready'))->assertDontSee(__('setup.success.connect_store'));
         $this->assertTrue(Automation::sole()->active);
         $this->assertNotNull($seller->fresh()->setup_completed_at);
@@ -186,7 +192,7 @@ class SetupTest extends TestCase
     public function test_another_sellers_data_stays_out_of_reach(): void
     {
         $this->seller();
-        $first = $this->at(2)->get('newKey');
+        $first = $this->chooseSite()->get('newKey');
         $address = route('store.orders', Connection::sole()->public_id);
         $this->at(4)->set('template', 'confirm_only')->call('saveAutomation');
         $order = Order::sole();

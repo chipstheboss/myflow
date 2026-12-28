@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\Seller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -25,10 +26,12 @@ class Login extends Component
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages(['email' => __('auth.throttle')]);
         }
-        if (! Auth::attempt($data, remember: true)) {
+        if (! Auth::attemptWhen($data, fn (Seller $seller) => $seller->blocked_at === null, remember: true)) {
             RateLimiter::hit($key);
+            // Said only to someone who knows the password.
+            $blocked = Auth::validate($data);
             $this->reset('password');
-            throw ValidationException::withMessages(['email' => __('auth.failed')]);
+            throw ValidationException::withMessages(['email' => __($blocked ? 'auth.blocked' : 'auth.failed')]);
         }
 
         RateLimiter::clear($key);

@@ -52,6 +52,23 @@ final readonly class Definition
         return OrderEventType::from($this->data['start']['event']);
     }
 
+    /** @return list<int>|null the chosen stores, or null for all of them */
+    public function stores(): ?array
+    {
+        return $this->data['stores'] ?? null;
+    }
+
+    public function covers(int $store): bool
+    {
+        return $this->stores() === null || in_array($store, $this->stores(), true);
+    }
+
+    /** Whether both would handle the same order. */
+    public function meetsStoresOf(self $other): bool
+    {
+        return $this->stores() === null || $other->stores() === null || array_intersect($this->stores(), $other->stores()) !== [];
+    }
+
     public function noAnswerAfter(): int
     {
         return $this->data['start']['after_minutes'];
@@ -127,7 +144,7 @@ final readonly class Definition
             throw ValidationException::withMessages($problems);
         }
 
-        return ['start' => $data['start'], 'conditions' => $data['conditions'], 'steps' => $data['steps']];
+        return ['start' => $data['start'], 'conditions' => $data['conditions'], 'steps' => $data['steps']] + (isset($data['stores']) ? ['stores' => $data['stores']] : []);
     }
 
     /**
@@ -139,7 +156,10 @@ final readonly class Definition
     public static function problems(array $data): array
     {
         $data += ['conditions' => []];
-        $found = self::unknownKeys($data, ['start', 'conditions', 'steps'], 'start') + self::check($data, [
+        $found = self::unknownKeys($data, ['start', 'conditions', 'steps', 'stores'], 'start') + self::check($data, [
+            // Missing: every store, even the ones connected later.
+            'stores' => ['sometimes', 'array', 'list', 'min:1', 'max:50'],
+            'stores.*' => ['integer:strict', 'min:1', 'distinct'],
             'start' => ['required', 'array:event,after_minutes'],
             'start.event' => ['required', 'string', Rule::enum(OrderEventType::class)],
             'conditions' => ['array', 'list', 'max:'.self::MAX_CONDITIONS],
@@ -150,7 +170,7 @@ final readonly class Definition
             'steps.*.do' => ['string', Rule::in(self::stepNames())],
         ]);
         // Without a readable shape, the details mean nothing. A missing event or step is only a gap to fill.
-        if (array_diff(array_keys($found), ['start.event', 'steps']) !== [] || ! is_array($data['steps'] ?? null) || ! array_is_list($data['steps'])) {
+        if (array_diff(array_keys($found), ['start.event', 'steps', 'stores']) !== [] || ! is_array($data['steps'] ?? null) || ! array_is_list($data['steps'])) {
             return $found;
         }
 
@@ -268,7 +288,7 @@ final readonly class Definition
         $messages = [
             'steps.max' => $say('too_many_steps', ['max' => self::MAX_STEPS]), 'steps.required' => $say('no_step'), 'start.event.required' => $say('no_event'),
             'steps.*.text.required' => $say('no_text'), 'steps.*.no.different' => $say('same_buttons'), 'steps.*.call.different' => $say('same_buttons'),
-            'steps.*.courier.in' => $say('no_company'), '*' => $say('unknown'),
+            'stores.min' => $say('no_store'), 'steps.*.courier.in' => $say('no_company'), '*' => $say('unknown'),
         ];
         foreach (['required', 'integer', 'min', 'max'] as $rule) {
             $messages += ["steps.*.minutes.$rule" => $say('time'), "start.after_minutes.$rule" => $say('time'), "steps.*.yes.$rule" => $say('buttons'), "steps.*.no.$rule" => $say('buttons'), "steps.*.call.$rule" => $say('buttons')];

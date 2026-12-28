@@ -19,7 +19,7 @@ class Seller extends Authenticatable
 
     protected function casts(): array
     {
-        return ['password' => 'hashed', 'setup_step' => 'integer', 'setup_completed_at' => 'datetime'];
+        return ['password' => 'hashed', 'setup_step' => 'integer', 'setup_completed_at' => 'datetime', 'blocked_at' => 'datetime'];
     }
 
     public function reachStep(int $step): void

@@ -1,0 +1,15 @@
+# Added to compose.yaml by COMPOSE_FILE in .env: MyFlow uses the database of Supabase instead of "db".
+# To return to "db", remove COMPOSE_FILE from .env and start again. See README.md.
+x-database: &database
+  environment:
+    DB_HOST: ${SUPABASE_DB_HOST:?Fill SUPABASE_DB_HOST in .env}
+    DB_PORT: ${SUPABASE_DB_PORT:-5432}
+    DB_DATABASE: ${SUPABASE_DB_DATABASE:-postgres}
+    DB_USERNAME: ${SUPABASE_DB_USERNAME:?Fill SUPABASE_DB_USERNAME in .env}
+    DB_PASSWORD: ${SUPABASE_DB_PASSWORD:?Fill SUPABASE_DB_PASSWORD in .env}
+    DB_SSLMODE: ${SUPABASE_DB_SSLMODE:-require}
+
+services:
+  app: *database
+  worker: *database
+  scheduler: *database

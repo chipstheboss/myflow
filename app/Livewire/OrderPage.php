@@ -33,9 +33,22 @@ class OrderPage extends Component
 
     public string $tracking = '';
 
+    public bool $correcting = false;
+
+    public string $name = '';
+
+    public string $phone = '';
+
+    public string $city = '';
+
+    public string $address = '';
+
     public function mount(int $order): void
     {
         $this->orderId = Order::fromStore()->findOrFail($order)->id;
+        if (request()->boolean('corriger')) {
+            $this->openCorrection();
+        }
     }
 
     public function confirm(OrderFlow $flow): void
@@ -46,6 +59,34 @@ class OrderPage extends Component
     public function cancel(OrderFlow $flow): void
     {
         $this->say($flow->cancel($this->order()), 'cancelled');
+    }
+
+    /** An imported order left alone until now. */
+    public function automate(OrderFlow $flow): void
+    {
+        $this->say($flow->automate($this->order()), 'automated');
+    }
+
+    public function openCorrection(): void
+    {
+        $order = $this->order();
+        [$this->name, $this->phone, $this->city, $this->address] = [$order->customer_name, $order->customer_phone, $order->city, $order->address];
+        $this->correcting = true;
+        $this->resetValidation();
+        $this->dispatch('focus-on', on: 'name');
+    }
+
+    public function correct(OrderFlow $flow): void
+    {
+        foreach (['name', 'phone', 'city', 'address'] as $field) {
+            $this->$field = trim($this->$field);
+        }
+        $this->validate([
+            'name' => ['required', 'string', 'max:100'], 'phone' => ['required', 'string', 'max:40', NewOrder::phoneRule()],
+            'city' => ['required', 'string', 'max:100'], 'address' => ['required', 'string', 'max:500'],
+        ]);
+        $this->say($flow->correct($this->order(), $this->name, $this->phone, $this->city, $this->address), 'corrected');
+        $this->correcting = false;
     }
 
     public function pay(bool $paid, OrderFlow $flow): void
@@ -80,7 +121,7 @@ class OrderPage extends Component
 
     public function render(Engine $engine, Couriers $couriers)
     {
-        $order = $this->order()->load(['steps', 'parcel', 'messages', 'alerts' => fn ($query) => $query->whereNull('done_at')]);
+        $order = $this->order()->load(['steps', 'parcel', 'connection', 'messages', 'alerts' => fn ($query) => $query->whereNull('done_at')]);
         $stories = AutomationRun::with(['version', 'automation'])->where('order_id', $order->id)->oldest('id')->get()->map(fn ($run) => new RunStory($order, $run));
         $retry = $stories->first(fn (RunStory $story) => $engine->canRetry($order, $story->run))?->run;
 
@@ -93,6 +134,9 @@ class OrderPage extends Component
             'mustCheck' => $retry?->reason === 'uncertain' && $engine->sellerMustCheck($order),
             'canConfirm' => in_array($order->status, [OrderStatus::Received, OrderStatus::AwaitingReply, OrderStatus::ToCall], true),
             'canCancel' => $order->status->canBecome(OrderStatus::Cancelled),
+            // Once a parcel exists, the company already has the address.
+            'canCorrect' => ! in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Delivered, OrderStatus::Returned], true) && $order->parcel === null,
+            'canAutomate' => ! $order->automated && $order->status === OrderStatus::Received,
             // Look again soon while the automations have something left to do.
             'working' => $stories->contains(fn (RunStory $story) => $story->working()) || OrderEvent::where('order_id', $order->id)->whereNull('processed_at')->exists(),
             // Said by the history: the message itself does not know.

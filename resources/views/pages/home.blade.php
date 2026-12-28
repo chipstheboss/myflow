@@ -11,14 +11,14 @@
     <section aria-labelledby="todo" class="flex flex-col gap-4">
         <h2 id="todo" class="text-lead font-semibold">{{ __('todo.title') }}</h2>
         @foreach ($problems as $connection)
-            <x-message tone="bad" :title="__('connections.problem.'.$connection->problem.'.0', ['name' => $connection->name()])">
-                <p>{{ __("connections.problem.{$connection->problem}.1") }}</p>
+            <x-message tone="bad" :title="__('connections.problem.'.$connection->issue().'.0', ['name' => $connection->name()])">
+                <p>{{ __("connections.problem.{$connection->issue()}.1", ['name' => $connection->name()]) }}</p>
                 <x-button variant="quiet" :href="$connection->link()">{{ __('pages.home.problem_link') }}</x-button>
             </x-message>
         @endforeach
         @foreach ($todo as $group => ['total' => $total, 'more' => $more, 'items' => $items])
             <x-card data-todo="{{ $group }}">
-                <h3 class="mb-3 flex flex-wrap items-center gap-2 font-semibold"><x-icon :name="['no_answer' => 'phone', 'city' => 'pin', 'message' => 'message', 'delivery' => 'truck', 'parcel' => 'box', 'company' => 'alert', 'own' => 'inbox'][$group]" class="size-5" />{{ __("todo.groups.$group") }} <x-badge tone="wait">{{ $total }}</x-badge></h3>
+                <h3 class="mb-3 flex flex-wrap items-center gap-2 font-semibold"><x-icon :name="['no_answer' => 'phone', 'store' => 'home', 'contact' => 'pin', 'city' => 'pin', 'message' => 'message', 'delivery' => 'truck', 'parcel' => 'box', 'company' => 'alert', 'own' => 'inbox'][$group]" class="size-5" />{{ __("todo.groups.$group") }} <x-badge tone="wait">{{ $total }}</x-badge></h3>
                 <ul>
                     @foreach ($items as $item)
                         <li class="border-line flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t py-3 last:pb-0">

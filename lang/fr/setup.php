@@ -6,7 +6,7 @@ return [
     'saved' => 'Chaque étape est enregistrée.',
     'continue' => 'Continuer',
     'skip' => 'Je le ferai plus tard',
-    'steps' => [1 => 'Boutique', 2 => 'Ellectroma', 3 => 'Livreur', 4 => 'Automatisation', 5 => 'Essai'],
+    'steps' => [1 => 'Boutique', 2 => 'Commandes', 3 => 'Livreur', 4 => 'Automatisation', 5 => 'Essai'],
     'shop' => [
         'heading' => 'Votre boutique',
         'intro' => 'Vos clients verront ce nom dans leurs messages.',
@@ -17,12 +17,6 @@ return [
         'cities' => ['Agadir', 'Casablanca', 'Fès', 'Kénitra', 'Marrakech', 'Meknès', 'Oujda', 'Rabat', 'Salé', 'Tanger', 'Témara', 'Tétouan'],
     ],
     'store' => [
-        'heading' => 'Connecter Ellectroma',
-        'intro' => 'Votre boutique enverra ses nouvelles commandes ici, toute seule.',
-        'how' => [
-            'Copiez l’adresse et la clé, puis collez-les dans les réglages de votre boutique.',
-            'Appuyez sur « Vérifier la connexion », puis passez une commande d’essai dans votre boutique.',
-        ],
         'help' => 'Une autre personne gère votre site ? Envoyez-lui l’adresse et la clé en privé.',
         'address' => 'Adresse',
         'key' => 'Clé secrète',
@@ -34,7 +28,6 @@ return [
         'check' => 'Vérifier la connexion',
         'waiting' => 'Nous attendons votre commande d’essai…',
         'waiting_help' => 'Passez une commande dans votre boutique. Elle apparaîtra ici.',
-        'arrived' => 'Commande :number reçue à :time',
     ],
     'courier' => [
         'heading' => 'Connecter votre société de livraison',

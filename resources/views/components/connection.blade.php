@@ -9,7 +9,7 @@
         @endif
     </p>
     @if ($state === 'problem')
-        <p class="mt-3 font-semibold">{{ __("connections.problem.{$connection->problem}.0", ['name' => $connection->name()]) }}</p>
-        <p class="mt-1">{{ __("connections.problem.{$connection->problem}.1") }}</p>
+        <p class="mt-3 font-semibold">{{ __("connections.problem.{$connection->issue()}.0", ['name' => $connection->name()]) }}</p>
+        <p class="mt-1">{{ __("connections.problem.{$connection->issue()}.1", ['name' => $connection->name()]) }}</p>
     @endif
 </div>

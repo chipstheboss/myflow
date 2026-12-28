@@ -22,7 +22,7 @@ class Draft
     {
         $withIds = fn (array $parts) => array_map(fn (array $part) => ['id' => Str::lower(Str::random(8))] + $part, $parts);
 
-        return ['start' => $definition['start'], 'conditions' => $withIds($definition['conditions']), 'steps' => $withIds($definition['steps'])];
+        return ['start' => $definition['start'], 'conditions' => $withIds($definition['conditions']), 'steps' => $withIds($definition['steps'])] + array_intersect_key($definition, ['stores' => 1]);
     }
 
     /**
@@ -33,7 +33,7 @@ class Draft
     {
         $withoutIds = fn (array $parts) => array_map(fn (array $part) => array_diff_key($part, ['id' => 1]), array_values($parts));
 
-        return ['start' => $draft['start'], 'conditions' => $withoutIds($draft['conditions']), 'steps' => $withoutIds($draft['steps'])];
+        return ['start' => $draft['start'], 'conditions' => $withoutIds($draft['conditions']), 'steps' => $withoutIds($draft['steps'])] + array_intersect_key($draft, ['stores' => 1]);
     }
 
     /**

@@ -17,7 +17,7 @@ use App\Models\AutomationVersion;
 use App\Models\Connection;
 use App\Models\Seller;
 use App\Services\OrderFlow;
-use App\Stores\SimulatedStore;
+use App\Stores\FakeOrder;
 use App\Support\Tenant;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -298,7 +298,7 @@ class EditorTest extends TestCase
 
     private function order(): void
     {
-        $store = Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x']]);
-        app(OrderFlow::class)->receive((new SimulatedStore)->readOrder(), $store->id);
+        $store = Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x']]);
+        app(OrderFlow::class)->receive(FakeOrder::make(), $store->id);
     }
 }

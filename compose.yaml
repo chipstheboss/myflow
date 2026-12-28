@@ -31,8 +31,10 @@ services:
   worker:
     <<: *app
     # Each job sets its own tries and delays. On restart, the current step has time to finish.
-    command: php artisan queue:work --max-time=3600
-    stop_grace_period: 70s
+    command: php artisan queue:work --queue=default,stores --max-time=3600
+    stop_grace_period: 90s
+    # Only here: a website running on this PC can receive statuses.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       app: { condition: service_healthy }
       redis: { condition: service_healthy }

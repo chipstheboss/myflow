@@ -84,7 +84,7 @@ class PageController
 
         return view('pages.settings', [
             'seller' => $seller,
-            'store' => Connection::ofKind(ConnectionKind::Ellectroma),
+            'stores' => Connection::stores()->filter->hasAccess(),
             // Disconnected ones are kept for their parcels, but no longer listed.
             'couriers' => Connection::where('kind', ConnectionKind::Courier)->whereIn('company', Couriers::codes())->oldest('id')->get()->filter->hasAccess(),
             'unknownCities' => CourierCity::whereIn('company', array_keys(Connection::couriersWithCities()))->whereNull('courier_city_id')->count(),

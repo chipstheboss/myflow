@@ -6,7 +6,7 @@ This is a school DevOps project. The demo uses [Ellectroma](https://ellectroma.o
 
 ## Status
 
-A seller can create an account, follow the guided setup, test an automation with a fake order and turn it on. WhatsApp and the two delivery companies, "Livreur Démo A" and "Livreur Démo B", are **simulated**: no message is sent and no parcel is created. Ozon Express is not connected yet. Ellectroma cannot send its orders yet, so the tests send signed orders in its place.
+A seller can create an account, follow the guided setup, test an automation with a fake order and turn it on. WhatsApp and the two delivery companies, "Livreur Démo A" and "Livreur Démo B", are **simulated**: no message is sent and no parcel is created. Ozon Express is not connected yet. Orders come from the seller's own site, a file, a form or a **simulated** shop. No real store is connected yet: Ellectroma cannot send its orders, so the tests send signed orders in its place.
 
 - [x] Architecture and screens described
 - [x] Laravel in Docker Compose, seller accounts
@@ -18,6 +18,7 @@ A seller can create an account, follow the guided setup, test an automation with
 - [x] Simple editor: ready-made cards, drafts saved automatically, summary in French, problems shown before turning on
 - [x] Message editor with a phone preview and three answer buttons, and a test mode for every automation
 - [ ] Darija texts reviewed by a native speaker
+- [x] Orders from any store: signed requests, a CSV file, by hand and a simulated shop, statuses sent back, several stores for each seller
 - [ ] Ellectroma connection
 - [ ] Production on a VPS: HTTPS, deployment, backup, rollback, monitoring
 - [ ] Real WhatsApp messages
@@ -30,7 +31,8 @@ A box is ticked only after the part has been tested. Anything still simulated wi
 - [Architecture](docs/architecture.md): services, order journey, security, and what is still unconfirmed
 - [Production](docs/deploy.md): prepare the server, deploy, and return to the previous version
 - [Screens](docs/screens.md): each screen, its French text and its empty and error states
-- [Add a delivery company](docs/add-a-courier.md)
+- [Add a delivery company](docs/add-a-courier.md) and [add a type of store](docs/add-a-store.md)
+- [Connect your own site](docs/webhooks.md): the format of the orders and statuses
 - [CLAUDE.md](CLAUDE.md): rules for working on the code
 
 ## Run it
@@ -46,7 +48,25 @@ The first command creates `.env` with random secrets, only if it is missing. Ope
 
 In the delivery company step, any key is accepted, and "Livreur Démo B" also needs a customer number of at least 4 digits. The keys `REFUS`, `PANNE` and `LIMITE` show a refused key, a timeout and too many requests.
 
-To see a whole delivery, open the Ellectroma step once, create "Confirmer puis expédier" from its card and turn it on, then open <http://localhost:8080/demonstration>. This page is off in production, unless `DEMO_PAGE=true`.
+To see a whole delivery, choose "Boutique Démo" in the store step, create "Confirmer puis expédier" from its card and turn it on, then open <http://localhost:8080/demonstration>. This page is off in production, unless `DEMO_PAGE=true`.
+
+### Create an admin
+
+Sign-up only creates clients (sellers). An admin is created by this command, which asks for the password. Run it again to change the password. The admin logs in at <http://localhost:8080/administration>.
+
+```powershell
+docker compose exec app php artisan admin:create your@email
+```
+
+### Use Supabase as the local database
+
+Fill the `SUPABASE_DB_` values in `.env` (Supabase: Connect, Session pooler) and add this line, then start again. Remove it to return to the Docker database, whose data is kept.
+
+```
+COMPOSE_FILE=compose.yaml;compose.supabase.yaml
+```
+
+The browser tests create many fake accounts and orders. Remove the line and start again before running them.
 
 ## Test it
 
@@ -70,6 +90,8 @@ node automations.mjs
 node testmode.mjs
 node delivery.mjs
 node tracking.mjs
+node stores.mjs
+node admin.mjs
 ```
 
 To see the screens with many orders, add fake ones to your local account:

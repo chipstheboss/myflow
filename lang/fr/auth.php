@@ -3,6 +3,7 @@
 return [
     'failed' => 'L’adresse ou le mot de passe est incorrect. Vérifiez les deux, puis réessayez.',
     'throttle' => 'Il y a eu trop d’essais. Attendez une minute, puis réessayez.',
+    'blocked' => 'Votre compte est bloqué. Contactez MyFlow pour le rouvrir.',
     'name' => 'Votre nom',
     'email' => 'Adresse e-mail',
     'password' => 'Mot de passe',

@@ -42,6 +42,7 @@ try {
     await page.getByLabel('Ville').fill('Rabat');
     await page.getByLabel('Téléphone').fill('06 00 00 00 00');
     await tap('Continuer');
+    await named(/Mon propre site/).tap();
     await page.getByLabel('Clé secrète', { exact: true }).waitFor();
     await tap('Je le ferai plus tard');
     await see('Étape 3 sur 5');

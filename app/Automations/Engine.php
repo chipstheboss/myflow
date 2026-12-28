@@ -27,6 +27,7 @@ use App\Services\Drivers;
 use App\Services\OrderFlow;
 use App\Services\OrderWriter;
 use App\Services\ParcelTracker;
+use App\Support\Phone;
 use App\Support\Text;
 use Carbon\CarbonInterface;
 use Closure;
@@ -137,10 +138,10 @@ class Engine
         }
     }
 
-    /** The seller connected a company, corrected a key or recognised a city: every waiting order looks again. */
-    public function resumeBlocked(): void
+    /** The seller connected a company, corrected a key or recognised a city: every waiting order looks again, or only this one. */
+    public function resumeBlocked(?Order $only = null): void
     {
-        foreach (AutomationRun::where('status', RunStatus::Blocked)->get() as $run) {
+        foreach (AutomationRun::where('status', RunStatus::Blocked)->when($only, fn ($query) => $query->where('order_id', $only->id))->get() as $run) {
             if (AutomationRun::whereKey($run->id)->where('status', RunStatus::Blocked)->update(['status' => RunStatus::Running])) {
                 $this->queue($run);
             }
@@ -367,6 +368,10 @@ class Engine
             }
         }
 
+        if (! $order->isTrial() && Phone::clean($order->customer_phone) === null) {
+            return $this->block($order, $run, 'phone_unclear', '');
+        }
+
         // A test order writes to nobody, so the seller can try it in the evening.
         if (! $order->is_test && $morning = QuietHours::until(now())) {
             $run->note('quiet_hours');
@@ -454,14 +459,18 @@ class Engine
         if ($city === null) {
             return $this->block($order, $run, 'city_unknown', $courier->name());
         }
-        Alerts::solved($order, ['courier_rejected', 'courier_missing', 'city_unknown']);
+        // A company with its own list has just recognised it. Without a list, nobody has.
+        if ($order->city_unclear && ! $isTest && $connection->cities === null) {
+            return $this->block($order, $run, 'city_unclear', $courier->name());
+        }
+        Alerts::solved($order, ['courier_rejected', 'courier_missing', 'city_unknown', 'city_unclear']);
 
         $parcel ??= new Parcel(['order_id' => $order->id, 'run_id' => $run->id, 'company' => $company, 'connection_id' => $connection?->id, 'reference' => "MF-{$order->id}"]);
         $parcel->fill(['status' => 'creating'])->save();
         $run->fill(['busy_until' => now()->addSeconds(self::BUSY_SECONDS), 'reason' => null])->save();
 
         $request = new ParcelRequest(
-            $parcel->reference, $order->customer_name, $order->customer_phone, $order->address, $city, $order->total,
+            $parcel->reference, $order->customer_name, $order->customer_phone, $order->address, $city, $order->toCollect(),
             collect($order->items)->map(fn ($item) => "{$item['quantity']} x {$item['name']}")->implode(', '),
             $courier->supports(CourierFeature::Updates) ? route('courier.news', $connection->public_id) : null,
         );
@@ -669,8 +678,9 @@ class Engine
         }
 
         return Automation::with('version')->whereNotNull('version_id')->where('active', true)->oldest('id')
-            // Without its store, an order starts nothing.
-            ->when($order->connection_id === null, fn ($query) => $query->whereRaw('1 = 0'))->get();
+            // Without its store, or imported and left alone by the seller, an order starts nothing.
+            ->when($order->connection_id === null || ! $order->automated, fn ($query) => $query->whereRaw('1 = 0'))->get()
+            ->filter(fn (Automation $automation) => $automation->definition()->covers($order->connection_id));
     }
 
     private function planNoAnswer(Order $order): void
@@ -710,6 +720,10 @@ class Engine
     private function block(Order $order, AutomationRun $run, string $problem, string $company): bool
     {
         $run->note($problem);
+        if ($problem === 'city_unknown') {
+            // Choosing the company's city also says what the city is: one thing to do, not two.
+            Alerts::solved($order, ['city_unclear']);
+        }
         $run->fill(['status' => RunStatus::Blocked, 'reason' => $problem, 'resume_at' => null, 'busy_until' => null])->save();
         Alerts::waiting($order, $problem, ['company' => $company]);
 

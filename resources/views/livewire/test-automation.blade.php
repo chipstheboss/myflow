@@ -29,7 +29,7 @@
             <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <div class="min-w-0">
                     <p class="font-semibold">{{ $order->number }} <x-test-mark /></p>
-                    <p class="text-soft text-small wrap-anywhere">{{ $order->customer_name ?: __('test.no_name') }}, {{ $order->city ?: __('test.no_city') }}, {{ __('orders.amount', ['total' => $order->amount()]) }}</p>
+                    <p class="text-soft text-small wrap-anywhere">{{ $order->customer_name ?: __('test.no_name') }}, {{ $order->city ?: __('test.no_city') }}, {{ $order->price() }}</p>
                     @if ($order->parcel)
                         <p class="text-soft text-small">{{ __('test.tracking', ['status' => Str::lcfirst(__('couriers.status.'.$order->parcel->delivery_status->value)), 'number' => $order->tracking_number]) }}</p>
                     @endif

@@ -65,9 +65,9 @@ services:
 
   worker:
     <<: *app
-    command: php artisan queue:work --max-time=3600
+    command: php artisan queue:work --queue=default,stores --max-time=3600
     # The current step has time to finish.
-    stop_grace_period: 70s
+    stop_grace_period: 90s
     # "front" lets it call the delivery companies.
     networks: [front, back]
     depends_on: *data

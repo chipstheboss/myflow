@@ -12,7 +12,7 @@ class Readiness
 {
     /**
      * @param  array<string, mixed>  $draft
-     * @return array<string, string> one problem for each part: "when", "add", "condition.{id}" or "step.{id}"
+     * @return array<string, string> one problem for each part: "when", "stores", "add", "condition.{id}" or "step.{id}"
      */
     public static function problems(array $draft): array
     {
@@ -23,15 +23,19 @@ class Readiness
                 $list === 'steps' && isset($draft['steps'][$i]) => 'step.'.$draft['steps'][$i]['id'],
                 $list === 'conditions' && isset($draft['conditions'][$i]) => 'condition.'.$draft['conditions'][$i]['id'],
                 $list === 'steps' => 'add',
+                $list === 'stores' => 'stores',
                 default => 'when',
             }] ??= $text;
+        }
+        if (($draft['stores'] ?? []) !== [] && ! Connection::stores()->contains(fn (Connection $store) => $store->hasAccess() && in_array($store->id, $draft['stores'], true))) {
+            $found['stores'] ??= __('editor.problems.no_store');
         }
         foreach (self::uselessSteps($draft) as $id => $problem) {
             $found["step.$id"] ??= __("editor.problems.$problem");
         }
 
         // In the order of the screen.
-        $parts = ['when', ...array_map(fn ($one) => "condition.{$one['id']}", $draft['conditions']), ...array_map(fn ($one) => "step.{$one['id']}", $draft['steps']), 'add'];
+        $parts = ['when', 'stores', ...array_map(fn ($one) => "condition.{$one['id']}", $draft['conditions']), ...array_map(fn ($one) => "step.{$one['id']}", $draft['steps']), 'add'];
 
         return array_replace(array_intersect_key(array_fill_keys($parts, ''), $found), $found);
     }

@@ -1,13 +1,13 @@
 # Architecture
 
-This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, receiving signed orders, and the automation engine. WhatsApp is simulated. Deliveries work with two simulated companies, and Ozon Express is not connected yet: its documentation is missing. The daily screens (orders, order page, dashboard) are built. Statuses sent back to the store, catching up missed orders and production are not built.
+This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, orders from any store (a site with a signed request, a file, written by hand or a simulated shop), and the automation engine. WhatsApp is simulated. Deliveries work with two simulated companies, and Ozon Express is not connected yet: its documentation is missing. The daily screens (orders, order page, dashboard) are built. Statuses are sent back to the seller's own site, but Ellectroma does not read them yet. Production is not built.
 
 ## Services
 
 ```mermaid
 flowchart LR
     seller["Seller's phone"]
-    store["Ellectroma<br/>(Render)"]
+    store["Seller's store<br/>(Ellectroma or another)"]
     whatsapp["WhatsApp"]
     ozon["Ozon Express"]
 
@@ -38,7 +38,7 @@ flowchart LR
 - **web** is the only service open to the internet. `db` and `redis` stay on the private Docker network.
 - **app**, **worker** and **scheduler** run the same image with different commands, so they always have the same version.
 - **app** never calls an outside service while a seller waits. It saves the work, and `worker` does it.
-- **scheduler** starts delayed steps, checks for missed orders and asks for delivery statuses if Ozon Express does not send them.
+- **scheduler** starts delayed steps, sends again the statuses a store did not receive, continues files left halfway, and asks for delivery statuses if a company does not send them.
 - **db** holds everything that matters. **redis** holds only the queue, and losing it must not lose an order.
 
 ## Order journey
@@ -108,9 +108,9 @@ stateDiagram-v2
     returned --> [*]
 ```
 
-Ellectroma already has its own statuses, read from its code:
+MyFlow sends its own words, listed in [webhooks.md](webhooks.md). Ellectroma already has its own statuses, read from its code, so it will have to translate them:
 
-| MyFlow | Sent to Ellectroma |
+| MyFlow | In Ellectroma |
 | --- | --- |
 | `received`, `awaiting_reply`, `to_call` | nothing, it stays `new` |
 | `confirmed` | `confirmed` |
@@ -118,7 +118,7 @@ Ellectroma already has its own statuses, read from its code:
 | `cancelled`, `refused` | `refused` |
 | `shipped`, `out_for_delivery`, `delivered`, `returned` | the same name |
 
-Ellectroma refuses some jumps, such as `confirmed` to `delivered`. If the courier skips a step, MyFlow sends the missing `shipped` first.
+Ellectroma refuses some jumps, such as `confirmed` to `delivered`. A courier may skip a step, so its side must accept that or add the missing `shipped`.
 
 A seller can always correct an order by hand. Every change is kept in the order's history with its source: customer, seller, automation or courier.
 
@@ -128,11 +128,35 @@ Three interfaces separate MyFlow from the outside:
 
 | Interface | Real version | Simulated version |
 | --- | --- | --- |
-| `Store` | Ellectroma | Creates fake orders and records the statuses it receives |
+| `Store` | The seller's own site, a file, or orders written by hand | "Boutique Démo", which signs fake orders like a real site |
 | `Messenger` | WhatsApp, one number for the whole platform | Shows the message and lets the seller choose the reply |
 | `Courier` | None yet, Ozon Express first | "Livreur Démo A" and "Livreur Démo B", moved forward on the demo page |
 
 The version is chosen for each order. A test order always gets the simulated ones, so test mode can never message a real person or create a real parcel.
+
+## Stores
+
+Every type sits behind `App\Stores\Store`. Only its class, its words and `config/stores.php` name it: see [add-a-store.md](add-a-store.md). A seller may connect several stores, even of the same type.
+
+```mermaid
+flowchart LR
+    site["Site: signed request<br/>/boutique/…/commandes"] --> inbox["StoreInbox<br/>once each, in any sequence"] --> flow["OrderFlow"]
+    file["File: ImportFile"] --> flow
+    hand["Written by hand"] --> flow
+    recent["Recent orders:<br/>ImportRecentOrders"] --> flow
+    flow --> writer["OrderWriter changes the status"] --> notice["StoreOutbox saves a notice,<br/>in the same transaction"] --> send["SendStatuses<br/>queue: stores"] --> site
+```
+
+- **Recognised:** an order is its store connection and the store's own identifier (`external_id`). Two stores may both have an order 1.
+- **Changes from the store:** `store_deliveries` keeps each request once. A change that arrives before its order waits, encrypted. An older change is ignored. Once a parcel exists, nothing changes by itself: the seller is told in "À traiter".
+- **Unclear phone or city:** kept as written, never guessed. Nothing is sent to an unclear phone, and a parcel waits for a clear city. The store or the seller can correct it until the parcel exists.
+- **Imported orders** (`automated = false`) start no automation until the seller says so.
+- **File:** one line is one order, and an unclear line is refused with its number. The rows are encrypted in `store_imports` and erased at the end. Run twice or cut, the job finds the orders already there.
+- **Statuses:** `status_notices` keeps the same identifier for every try, so the store can ignore a repeat. A silent store is asked again for 24 hours, and the seller is told after about an hour. A refusal is told at once. Our own news coming back is recognised and changes nothing.
+- **Where statuses go:** only to a public `https` address, checked again before each request, and never through a redirection.
+- **Money:** an order already paid asks the customer for nothing. An order in another currency gets no parcel and no place in "Argent encore à recevoir".
+- **Automations** follow all stores, or only the chosen ones.
+- **Missing platforms:** `php artisan stores:requests` lists the names asked by sellers, without saying who asked.
 
 ## Delivery companies
 
@@ -191,7 +215,7 @@ flowchart LR
 - **Parcels** need a confirmed order, a real address, name and phone, and a city recognised by the company.
 - **Three answers:** yes, no and an optional "call me". The last one decides nothing: the order becomes `to_call`, the seller is alerted and reminders stop. The customer can still say yes or no.
 - **Missing information** in a text is replaced by plain words, in French or Darija, never by a gap.
-- **Two questions:** only one active automation may question new orders. Turning on another replaces it.
+- **Two questions:** only one active automation may question the new orders of a store. Turning on another replaces it.
 
 ### Test mode
 
@@ -201,7 +225,7 @@ flowchart LR
 - **Nothing real:** `Drivers` and `Couriers::choose` give a test order only simulated services. `is_test` can never change, and PostgreSQL refuses `test_version_id` on a real order.
 - **Before the start event:** `OrderFlow::startTest` brings the fake order to the moment just before it, for example a parcel out for delivery.
 
-Sending statuses back to Ellectroma is built in. The seller cannot turn it off by mistake.
+Statuses go back to a store when the seller has saved an address for them, on the store's page.
 
 ## Daily screens
 
@@ -225,12 +249,12 @@ A rate or a time needs at least 5 orders, otherwise "Pas encore de données".
 
 ## When something goes wrong
 
-- **Same order sent twice:** the store connection and order number are unique together, so the second one changes nothing.
+- **Same order sent twice:** the store connection and the store's identifier are unique together, so the second one changes nothing.
 - **Same job run twice:** the order is locked, and each message and parcel is recorded under a unique key before the call.
 - **Worker stopped during a call:** MyFlow cannot know whether it succeeded, so it never repeats it. The seller is told to check.
 - **Outside service unavailable:** if the service surely did nothing (`NotDelivered`), the job retries after 30 s, 2 min, 10 min, 30 min and 2 h. Then the seller gets an alert and the job stays in `failed_jobs`. `php artisan queue:retry all` continues it from the same step. The seller can also press "Réessayer" on the order page.
 - **No clear answer after creating a parcel:** MyFlow does not retry alone, because the parcel may exist. It is added to "À traiter". When the seller presses "Réessayer", the worker first asks the company whether the parcel exists (`Find`): found, it is linked; surely absent, it is created; no answer, nothing is created. If the company cannot be asked, the seller must type the tracking number they found or confirm that there is no parcel. If the company later sends news with our reference, the parcel is found and the order continues.
-- **Missed order:** Ellectroma has no background worker on its current hosting, so a failed sending could be lost. MyFlow regularly asks it for recent orders and adds any that are missing.
+- **Missed order:** a site that fails to send an order must send it again. A type that offers `Import` can give its recent orders, but only when the seller asks. Today only the simulated shop does.
 - **Too many requests:** nothing more is asked from that company before the time it gave.
 - **Key refused:** nothing more is asked until the seller corrects it.
 - **Late or repeated delivery status:** it never moves the order backwards.
@@ -238,6 +262,9 @@ A rate or a time needs at least 5 orders, otherwise "Pas encore de données".
 
 ## Security and privacy
 
+- Two kinds of accounts, in two tables with two logins: `sellers` (the clients, who sign up) and `admins` (created only by `admin:create`). `Tenant` reads only the sellers' login, so an admin is never taken for the seller with the same number.
+- The admin sees each client's account, setup progress, number of orders and connections with a problem, never a customer's details. A blocked client is logged out at the next click. Their orders and automations continue.
+- On Supabase, the first migration removes every right of the public roles `anon` and `authenticated`, on present and future tables. Production still uses its own `db`.
 - Every seller-owned table has a `seller_id`. Queries are filtered by seller by default, and policies check each action. Jobs carry the seller's id because nobody is logged in there.
 - Incoming orders are signed with a secret unique to each connection and carry a time, so old copies are refused. The connection decides the seller, never the content of the message.
 - Connection secrets are encrypted in the database and never shown again in full.
@@ -252,33 +279,16 @@ Still to do: a daily copy of the database outside the VPS, and a test of restori
 
 ## How a store sends an order
 
-This format is ours. `App\Stores\EllectromaStore` checks it.
+This format is ours, described in [webhooks.md](webhooks.md). `App\Stores\Types\CustomSite` checks it.
 
-`POST /boutique/{connection}/commandes`, with the address shown in the setup and two headers:
-
-- `X-MyFlow-Time`: the current time in Unix seconds. More than 5 minutes of difference is refused.
-- `X-MyFlow-Signature`: HMAC-SHA256 in hexadecimal of the time, a dot and the exact body, using the secret key.
-
-```json
-{
-  "number": "EL-261227-ABC234",
-  "customer": { "name": "Client Essai", "phone": "+212600000000" },
-  "city": "Rabat",
-  "address": "1 rue de l'Exemple",
-  "total": "199.00",
-  "items": [{ "name": "Montre", "quantity": 1, "unit_price": "199.00" }]
-}
-```
-
-Answers: `201` saved, `200` already received, `401` wrong key or time, `404` unknown address, `422` incomplete order. Except for an unknown address or too many requests, each result updates the state the seller sees.
+Each result updates the state the seller sees, except for an unknown address or too many requests.
 
 ## Changes needed in Ellectroma
 
 Its code has none of these today. They will be made on a branch of its own repository:
 
-1. Send each new order, signed, after the customer has received their answer.
-2. Let MyFlow read recent orders, to catch missed ones.
-3. Accept a signed status from MyFlow. `OrderService::changeStatus` currently needs a logged-in admin.
+1. Send each new order in the format of [webhooks.md](webhooks.md), after the customer has received their answer. It has no background worker on its current hosting, so a failed sending must be kept and tried again.
+2. Accept a signed status from MyFlow. `OrderService::changeStatus` currently needs a logged-in admin.
 
 The demo uses a separate copy with fake customers, never the live store's orders.
 
@@ -291,5 +301,6 @@ Nothing below may be coded from memory. Each line is removed once checked agains
 | Ozon Express | Access, sign-in, parcel creation, cities, status names, whether it sends statuses or must be asked, how to avoid duplicate parcels | No public documentation found on 27 December 2026 |
 | WhatsApp | Message template approval, reply buttons (we allow 3, of 20 characters), text length, format and signature of replies, price | Meta's test number can write to at most 5 registered phones |
 | Darija texts | Review of `lang/fr/darija.php` by a native speaker | Written without one. Marked "À relire" in the editor |
+| Shopify, WooCommerce, YouCan and others | Everything: access, format, signature, test shop | Not started. `stores:requests` will show which one sellers want first |
 | Render | Whether the hosting plan delays requests to a sleeping store | Ellectroma's settings use the free plan |
 | School | Whether Kubernetes, Terraform, Ansible or SonarQube are graded | They were in the first README, not in the current brief |

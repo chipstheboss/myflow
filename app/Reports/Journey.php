@@ -20,7 +20,7 @@ final class Journey
     private const REACHES = [
         'confirmed' => 'confirmed', 'confirmed_by_automation' => 'confirmed', 'confirmed_by_seller' => 'confirmed',
         'picked_up' => 'shipped', 'in_transit' => 'shipped', 'shipped' => 'shipped', 'out_for_delivery' => 'out_for_delivery', 'delivered' => 'delivered',
-        'cancelled' => 'cancelled', 'cancelled_by_automation' => 'cancelled', 'cancelled_by_seller' => 'cancelled',
+        'cancelled' => 'cancelled', 'cancelled_by_automation' => 'cancelled', 'cancelled_by_seller' => 'cancelled', 'cancelled_by_store' => 'cancelled',
         'delivery_failed' => 'refused', 'refused' => 'refused', 'returned' => 'returned',
     ];
 

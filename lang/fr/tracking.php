@@ -8,6 +8,8 @@ return [
     'all_statuses' => 'Tous les statuts',
     'city' => 'Ville',
     'all_cities' => 'Toutes les villes',
+    'store' => 'Boutique',
+    'all_stores' => 'Toutes les boutiques',
     'company' => 'Livreur',
     'all_companies' => 'Tous les livreurs',
     'from' => 'Reçue à partir du',

@@ -3,8 +3,8 @@
 namespace App\Livewire;
 
 use App\Couriers\Couriers;
-use App\Enums\ConnectionKind;
 use App\Enums\OrderStatus;
+use App\Enums\StoreMode;
 use App\Models\Connection;
 use App\Models\Order;
 use App\Models\Parcel;
@@ -24,7 +24,7 @@ class Orders extends Component
 
     public const PER_PAGE = 20;
 
-    private const FILTERS = ['du', 'au', 'statut', 'ville', 'livreur', 'argent'];
+    private const FILTERS = ['du', 'au', 'statut', 'boutique', 'ville', 'livreur', 'argent'];
 
     #[Url(except: '')]
     public string $q = '';
@@ -43,6 +43,9 @@ class Orders extends Component
 
     #[Url(except: '')]
     public string $livreur = '';
+
+    #[Url(except: '')]
+    public string $boutique = '';
 
     /** "a-recevoir" or "recu" */
     #[Url(except: '')]
@@ -85,7 +88,9 @@ class Orders extends Component
             'orders' => $orders,
             'active' => $active,
             'empty' => $orders->isEmpty() && $active === 0 && trim($this->q) === '',
-            'storeMissing' => $orders->isEmpty() && Connection::ofKind(ConnectionKind::Ellectroma)?->verified_at === null,
+            'store' => Connection::mainStore(),
+            'file' => Connection::stores()->first(fn (Connection $store) => $store->hasAccess() && $store->store()->mode() === StoreMode::File),
+            'stores' => Connection::stores()->mapWithKeys(fn (Connection $store) => [$store->id => $store->name()])->all(),
             'companies' => Parcel::whereRelation('order', fn ($query) => $query->fromStore())->distinct()->orderBy('company')->pluck('company')
                 ->mapWithKeys(fn ($code) => [$code => $couriers->find($code)?->name() ?? $code])->all(),
             'cities' => Order::fromStore()->where('city_key', '!=', '')->groupBy('city_key')->selectRaw('city_key, mode() WITHIN GROUP (ORDER BY city) AS name')
@@ -101,10 +106,11 @@ class Orders extends Component
             ->when($this->day($this->du), fn ($query, $day) => $query->where('created_at', '>=', $day->utc()))
             ->when($this->day($this->au), fn ($query, $day) => $query->where('created_at', '<', $day->addDay()->utc()))
             ->when($this->statut !== '', fn ($query) => $query->where('status', OrderStatus::tryFrom($this->statut)?->value ?? ''))
+            ->when($this->boutique !== '', fn ($query) => $query->where('connection_id', ctype_digit($this->boutique) ? substr($this->boutique, 0, 18) : 0))
             ->when($this->ville !== '', fn ($query) => $query->where('city_key', $this->ville))
             ->when($this->livreur !== '', fn ($query) => $query->whereRelation('parcel', 'company', $this->livreur))
             // Money is only due for a delivered order.
-            ->when($this->argent !== '', fn ($query) => $query->where('status', OrderStatus::Delivered)->whereNull('paid_at', not: $this->argent === 'recu'));
+            ->when($this->argent !== '', fn ($query) => $query->cash()->where('status', OrderStatus::Delivered)->whereNull('paid_at', not: $this->argent === 'recu'));
     }
 
     /** Midnight in Morocco. Something unreadable in the address is ignored. */

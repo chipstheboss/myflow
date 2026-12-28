@@ -48,6 +48,7 @@ return [
         'connections' => 'Connexions',
         'manage' => 'Gérer :name',
         'usual' => 'Habituel',
+        'add_store' => 'Ajouter une boutique',
         'add_courier' => 'Ajouter un livreur',
         'courier_choice' => 'Choix du livreur',
         'cities' => 'Villes à reconnaître',

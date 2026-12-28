@@ -6,7 +6,7 @@
     </x-heading>
     <x-card :title="__('setup.success.connections')">
         <dl class="flex flex-col gap-4">
-            <div><dt class="mb-2 font-medium">{{ __('connections.ellectroma') }}</dt><dd><x-connection :connection="$store" /></dd></div>
+            <div><dt class="mb-2 font-medium">{{ $store?->name() ?? __('stores.none') }}</dt><dd><x-connection :connection="$store" /></dd></div>
             <div><dt class="mb-2 font-medium">{{ $courier?->name() ?? __('couriers.none') }}</dt><dd><x-connection :connection="$courier" words="connections.state_courier" /></dd></div>
         </dl>
     </x-card>

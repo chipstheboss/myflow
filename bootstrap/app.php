@@ -5,6 +5,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
@@ -20,8 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo('/connexion');
-        $middleware->redirectUsersTo('/');
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('administration', 'administration/*') ? '/administration/connexion' : '/connexion');
+        $middleware->redirectUsersTo(fn (Request $request) => $request->is('administration/*') ? '/administration' : '/');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Laravel's own message contains the saved values, so customer details would reach the logs.

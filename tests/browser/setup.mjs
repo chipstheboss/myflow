@@ -76,14 +76,13 @@ async function shortest() {
     await page.getByLabel('Téléphone').fill('06 00 00 00 00');
     await tap('Continuer');
     await step(2);
+    await tap(/Mon propre site/);
     await tap('Copier : Adresse');
     await tap('Copier : Clé secrète');
     const [address, key] = [await page.getByLabel('Adresse', { exact: true }).inputValue(), await page.getByLabel('Clé secrète', { exact: true }).inputValue()];
     await tap('Vérifier la connexion');
     await page.getByText('Nous attendons votre commande').waitFor();
     assert.equal(await sendOrder(address, key, `ELC-${run}`), 201);
-    await page.locator('main [data-state=connected]').waitFor();
-    await tap('Continuer');
     await step(3);
     await tap(/Livreur Démo A/);
     await page.getByLabel('Clé Livreur Démo A').fill('fausse-cle-courte-1234');
@@ -122,6 +121,15 @@ try {
     await tap('Continuer');
     await see('Étape 2 sur 5');
 
+    // Choosing another way changes nothing else. The key is shown when the store is chosen.
+    await see('D’où viennent vos commandes ?');
+    await check('boutique-choix');
+    await page.getByRole('button', { name: /Mon propre site/ }).tap();
+    await page.getByLabel('Clé secrète', { exact: true }).waitFor();
+    await tap('Choisir une autre façon');
+    await page.getByRole('button', { name: /Mon propre site/ }).tap();
+    await page.getByLabel('Clé secrète', { exact: true }).waitFor();
+
     // Leave, log out, and come back to the same step. The key was shown, so it is now hidden.
     await page.getByRole('link', { name: 'Continuer plus tard' }).tap();
     await see('Vous en êtes à l’étape 2 sur 5');
@@ -133,7 +141,7 @@ try {
     await tap('Se connecter');
     await see('Étape 2 sur 5');
 
-    // 2. Ellectroma
+    // 2. The store
     await see('la clé reste cachée');
     await tap('Créer une nouvelle clé');
     await page.getByRole('dialog').getByRole('button', { name: 'Créer une nouvelle clé' }).tap();
@@ -144,21 +152,21 @@ try {
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), value);
     }
     await state('none');
-    await check('ellectroma-cle');
+    await check('boutique-cle');
     await tap('Vérifier la connexion');
     await see('Nous attendons votre commande d’essai…');
-    await check('ellectroma-attente');
+    await check('boutique-attente');
     assert.equal(await sendOrder(address, 'mauvaise-cle', `EL-${run}`), 401);
     await state('problem');
     await see('Créez une nouvelle clé, puis collez-la dans votre boutique.');
-    await check('ellectroma-probleme');
+    await check('boutique-probleme');
     await page.getByRole('button', { name: 'Créer une nouvelle clé' }).waitFor();
     await page.reload();
     await see('la clé reste cachée');
     assert.ok(!(await page.content()).includes(oldKey), 'the key is shown again');
     await tap('Créer une nouvelle clé');
     await see('L’ancienne clé ne marchera plus.');
-    await check('ellectroma-nouvelle-cle');
+    await check('boutique-nouvelle-cle');
     await page.getByRole('dialog').getByRole('button', { name: 'Créer une nouvelle clé' }).tap();
     await page.getByLabel('Clé secrète', { exact: true }).waitFor();
     const key = await page.getByLabel('Clé secrète', { exact: true }).inputValue();
@@ -169,13 +177,10 @@ try {
     await state('problem');
     await tap('Vérifier la connexion');
     assert.equal(await sendOrder(address, key, `EL-${run}`), 201);
-    await state('connected');
-    await see(`Commande EL-${run} reçue`);
-    await check('ellectroma-connectee');
-    await tap('Continuer');
 
-    // 3. Delivery company: search, ask for a missing one, then skip
+    // 3. Opened by the good news. Delivery company: search, ask for a missing one, then skip
     await see('Étape 3 sur 5');
+    await see('Ellectroma Essai est connectée.');
     await page.getByRole('button', { name: /Livreur Démo A/ }).waitFor();
     assert.equal(await page.locator('input[type=password]').count(), 0, 'no field before choosing');
     await check('livreur-liste');

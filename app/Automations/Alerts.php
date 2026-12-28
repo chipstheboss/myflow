@@ -41,7 +41,7 @@ class Alerts
         Alert::where('order_id', $order->id)->whereNull('done_at')
             ->where(fn ($query) => $query->where('key', 'like', 'text:%')->orWhereIn('key', array_map(
                 fn ($problem) => "problem:$problem",
-                $order->status === OrderStatus::Cancelled ? ['call_asked', 'not_confirmed', 'address_incomplete', 'city_unknown', 'courier_missing', 'courier_rejected', 'message_failed'] : ['call_asked'],
+                $order->status === OrderStatus::Cancelled ? ['call_asked', 'phone_unclear', 'city_unclear', 'other_currency', 'store_change_late', 'store_cancel_late', 'not_confirmed', 'address_incomplete', 'city_unknown', 'courier_missing', 'courier_rejected', 'message_failed'] : ['call_asked'],
             )))->update(['done_at' => now()]);
     }
 

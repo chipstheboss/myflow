@@ -58,7 +58,7 @@ class TrackingTest extends TestCase
         $this->travelTo('2027-01-11 10:00:00');
         Http::preventStrayRequests();
         $this->seller = $this->newSeller();
-        $this->store = Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x'], 'verified_at' => now()]);
+        $this->store = Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x'], 'verified_at' => now()]);
     }
 
     private function newSeller(): Seller
@@ -502,7 +502,7 @@ class TrackingTest extends TestCase
         $before = [$order->fresh()->toArray(), $delivered->fresh()->toArray(), $run->fresh()->toArray(), Parcel::sole()->toArray(), $alert->fresh()->toArray()];
 
         $this->newSeller();
-        Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'y'], 'verified_at' => now()]);
+        Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'y'], 'verified_at' => now()]);
         $mine = app(OrderFlow::class)->receive(new IncomingOrder('MOI-1', 'Mon Client', '+212600000001', 'Safi', '2 rue de l’Exemple', '10.00', [['name' => 'Sac', 'quantity' => 1, 'unit_price' => '10.00']], false), Connection::sole()->id);
         $this->get("/suivi/{$order->id}")->assertNotFound();
         foreach (['', '?q=secret', '?ville=villesecrete', '?livreur=spy', '?argent=a-recevoir'] as $query) {

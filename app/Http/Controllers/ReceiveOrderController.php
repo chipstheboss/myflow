@@ -3,43 +3,44 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ConnectionKind;
+use App\Enums\StoreFeature;
+use App\Exceptions\WrongAccess;
+use App\Exceptions\WrongTime;
 use App\Models\Connection;
-use App\Services\OrderFlow;
-use App\Stores\EllectromaStore;
+use App\Services\StoreInbox;
+use App\Stores\Stores;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-/** The address decides the seller, and the signature proves the sender. */
+/** For every type of store. The address decides the seller, and the type's own signature proves the sender. */
 class ReceiveOrderController
 {
-    public function __invoke(Request $request, string $publicId, Tenant $tenant, OrderFlow $flow, EllectromaStore $store): JsonResponse
+    public function __invoke(Request $request, string $publicId, Tenant $tenant, Stores $stores, StoreInbox $inbox): JsonResponse
     {
-        $connection = Connection::withoutGlobalScope('seller')
-            ->where('public_id', $publicId)->where('kind', ConnectionKind::Ellectroma)->firstOrFail();
+        $connection = Connection::withoutGlobalScope('seller')->where(['public_id' => $publicId, 'kind' => ConnectionKind::Store])->firstOrFail();
+        $store = $stores->find($connection->company);
+        // Without access details, anybody could sign.
+        abort_unless($connection->hasAccess() && $store?->supports(StoreFeature::Receive), 404);
+        abort_if(strlen($request->getContent()) > config('stores.max_bytes'), 413);
 
-        return $tenant->run($connection->seller_id, function () use ($request, $connection, $flow, $store) {
-            $time = (string) $request->header('X-MyFlow-Time');
-            $expected = hash_hmac('sha256', $time.'.'.$request->getContent(), $connection->credentials['key']);
-
-            if (! hash_equals($expected, (string) $request->header('X-MyFlow-Signature'))) {
-                return $this->refuse($connection, 'bad_key', 401);
-            }
-            if (! ctype_digit($time) || abs(now()->timestamp - (int) $time) > config('myflow.signature_seconds')) {
-                return $this->refuse($connection, 'bad_time', 401);
-            }
-
+        return $tenant->run($connection->seller_id, function () use ($request, $connection, $store, $inbox) {
             try {
-                $incoming = $store->readOrder($request->json()->all());
+                $message = $store->read($connection->credentials, $request->header(...), $request->getContent());
+            } catch (WrongAccess) {
+                return $this->refuse($connection, 'bad_key', 401);
+            } catch (WrongTime) {
+                return $this->refuse($connection, 'bad_time', 401);
             } catch (ValidationException $e) {
                 return $this->refuse($connection, 'bad_order', 422, array_keys($e->errors()));
             }
 
-            $order = $flow->receive($incoming, $connection->id);
-            $connection->succeeded();
+            [$order, $created] = $inbox->take($connection, $message);
+            $connection->succeeded($store->isSimulated());
 
-            return response()->json(['number' => $order->number], $order->wasRecentlyCreated ? 201 : 200);
+            // 202: a change kept until its order arrives
+            return response()->json(['number' => $order?->number], $order === null ? 202 : ($created ? 201 : 200));
         });
     }
 

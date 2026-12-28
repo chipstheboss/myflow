@@ -74,7 +74,7 @@ class ConnectCourierTest extends TestCase
 
     private function confirmed(string $number = 'EL-1'): Order
     {
-        $store = Connection::firstOrCreate(['kind' => 'ellectroma'], ['credentials' => ['key' => 'x'], 'verified_at' => now()]);
+        $store = Connection::firstOrCreate(['kind' => 'store', 'company' => 'custom_site'], ['credentials' => ['key' => 'x'], 'verified_at' => now()]);
         $order = app(OrderFlow::class)->receive(new IncomingOrder($number, 'Client Essai', '+212600000000', 'Rabat', '1 rue de l’Exemple', '199.00', [['name' => 'Montre', 'quantity' => 1, 'unit_price' => '199.00']], false), $store->id);
         app(OrderFlow::class)->customerReplied($order, true);
 

@@ -10,7 +10,7 @@
         <div class="mb-5 flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             <div>
                 <p class="font-semibold">{{ $order->number }} <x-test-mark /></p>
-                <p class="text-soft text-small">{{ $order->customer_name }}, {{ $order->city }}, {{ __('orders.amount', ['total' => $order->amount()]) }}</p>
+                <p class="text-soft text-small">{{ $order->customer_name }}, {{ $order->city }}, {{ $order->price() }}</p>
             </div>
             <div role="status"><x-status :status="$order->status" /></div>
         </div>

@@ -49,7 +49,7 @@ class DashboardTest extends TestCase
         $seller = Seller::factory()->create(['shop_name' => 'Boutique Essai', 'setup_completed_at' => now()])->fresh();
         $this->actingAs($seller);
 
-        return [$seller, Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x'], 'verified_at' => now()])];
+        return [$seller, Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x'], 'verified_at' => now()])];
     }
 
     private function order(string $number, array $path = [], array $with = []): Order
@@ -57,7 +57,7 @@ class DashboardTest extends TestCase
         $order = app(OrderFlow::class)->receive(new IncomingOrder(...[
             'number' => $number, 'customerName' => 'Client Essai', 'customerPhone' => '+212600000000', 'city' => 'Rabat', 'address' => '1 rue de l’Exemple',
             'total' => '100.00', 'items' => [['name' => 'Montre', 'quantity' => 1, 'unit_price' => '100.00']], 'isTest' => false, ...$with,
-        ]), Connection::where('kind', 'ellectroma')->sole()->id)->fresh();
+        ]), Connection::where('kind', 'store')->sole()->id)->fresh();
         foreach ($path as $status) {
             $this->assertTrue(app(OrderWriter::class)->change($order, OrderStatus::from($status)));
         }

@@ -14,6 +14,14 @@ return [
     'cancel_yes' => 'Oui, l’annuler',
     'call' => 'Appeler le client',
     'retry' => 'Réessayer',
+    'store' => 'Boutique',
+    'already_paid' => 'Déjà payée à la boutique',
+    'correct' => 'Corriger ces informations',
+    'correct_save' => 'Enregistrer la correction',
+    'automate' => 'Lancer mes automatisations',
+    'automate_title' => 'Lancer vos automatisations ?',
+    'automate_text' => 'Elles traiteront cette commande comme une nouvelle. Le client peut recevoir un message.',
+    'automate_yes' => 'Oui, lancer',
     'not_paid' => 'Pas encore reçu',
     // The parcel may exist already
     'check' => [
@@ -35,6 +43,8 @@ return [
         'cancelled' => 'La commande est annulée.',
         'paid' => 'L’argent est noté comme reçu.',
         'unpaid' => 'L’argent est de nouveau à recevoir.',
+        'automated' => 'Vos automatisations s’occupent de cette commande.',
+        'corrected' => 'Les informations sont corrigées.',
         'retried' => 'C’est reparti. Le résultat s’affichera ici.',
         'found' => 'Le colis est relié à cette commande.',
         'moved' => 'Rien n’a changé : la commande avait déjà avancé. Regardez son parcours, puis choisissez quoi faire.',

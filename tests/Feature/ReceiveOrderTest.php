@@ -40,7 +40,7 @@ class ReceiveOrderTest extends TestCase
                 Templates::activate($automation);
             }
 
-            return [$seller->id, Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => self::KEY]])->public_id];
+            return [$seller->id, Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => self::KEY]])->public_id];
         });
     }
 

@@ -44,7 +44,7 @@ The idea is a parcel's route: solid blue for the road already travelled, a yello
 Opens after sign-up. Each step is saved, and the seller can leave with "Continuer plus tard" and return to the same step.
 
 1. **Votre boutique:** name, city, phone.
-2. **Connecter Ellectroma:** the address and secret key are ready to copy, then "Vérifier la connexion" waits for a test order and shows its number. The key is shown once, on the visit that creates it.
+2. **D'où viennent vos commandes ?** One card each: "Mon propre site", "Un fichier Excel ou Google Sheets", "À la main" and "Boutique Démo", which carries **Test**. For a site, the address and secret key are ready to copy, then "Vérifier la connexion" waits for a test order. The key is shown once, on the visit that creates it. Once connected, the next step opens by itself. "J'utilise une autre plateforme" records the platform's name.
 3. **Connecter votre société de livraison:** cards with a search. The fields appear only after choosing, each with one sentence on where to find it, then "Vérifier". Simulated companies carry **Test**. "Ma société n'est pas dans la liste" records the company's name.
 4. **Votre première automatisation:** three cards, with "Confirmer puis expédier" already chosen. "Continuer" also starts the test.
 5. **Faire un essai:** the seller answers for a fake customer, then "Activer l'automatisation".
@@ -59,7 +59,7 @@ Steps 2 and 3 can be skipped with "Je le ferai plus tard". "Confirmer puis expé
 
 It answers "What must I do now?" before showing figures.
 
-- **À traiter:** customers to call, unknown cities, messages, failed deliveries, parcels to check, delivery company, and the seller's own alerts. Each group shows 3 orders and how many are left. A connection with a problem comes first.
+- **À traiter:** customers to call, changes asked by the store, phones and cities to check, unknown cities, messages, failed deliveries, parcels to check, delivery company, and the seller's own alerts. Each group shows 3 orders and how many are left. A connection with a problem comes first.
 - **Nothing to do:** "Tout est à jour."
 - **Argent encore à recevoir:** delivered orders not marked as paid, with a link to mark them.
 - **Rates:** confirmation, delivery and return, for 7, 30 or 90 days or since the beginning. Each shows its formula and its two numbers: "203 livrés sur 270 terminés".
@@ -71,7 +71,8 @@ It answers "What must I do now?" before showing figures.
 - **Shows:** cards on phones and tablets, a table on computers, 20 orders per page. Each has the journey: Reçue → Confirmée → Expédiée → En livraison → Livrée.
 - **Other endings:** Annulée, Échouée and Retournée replace the last stop, with their own icon and word.
 - **Search:** name, phone, order number or tracking number, with or without accents and spaces.
-- **Filters:** status, city, delivery company, dates and money. They stay in the page's address, for the "back" button.
+- **Adding orders:** "Ajouter une commande", and "Envoyer un fichier" when the seller works with files. A file is read and shown first, with the refused lines and why. Then the seller chooses: only add the orders, or also start the automations.
+- **Filters:** status, store (when there are several), city, delivery company, dates and money. They stay in the page's address, for the "back" button.
 - **No result:** "Aucune commande trouvée" with a button to clear everything.
 
 ## 4. Page d'une commande
@@ -83,7 +84,10 @@ It answers "What must I do now?" before showing figures.
 - **Journey:** the five stops from top to bottom with their dates and what happened. "Le livreur ne l'a pas signalé" when a company skipped one.
 - **Below:** customer, products, delivery, money received or not, messages, and what each automation did in plain French.
 
-The page refreshes by itself, faster while something is happening. An address cannot be corrected here yet.
+- **Corriger ces informations:** name, phone, city and address, until the parcel exists. What was waiting then continues.
+- **Lancer mes automatisations:** for an order that was only added, after a confirmation.
+
+The page refreshes by itself, faster while something is happening.
 
 ## 5. Automatisations
 
@@ -108,8 +112,9 @@ The page refreshes by itself, faster while something is happening. An address ca
 A vertical list that reads like a sentence. No canvas and nothing to code.
 
 1. **Quand:** one of nine moments, from "Une commande arrive" to "Le colis est retourné".
-2. **Seulement si** (hidden until added): amount, city, product or status. All conditions must be true.
-3. **Alors:** up to 8 steps: ask the customer, send a message, wait, ship, change the status, alert the seller. Only the steps possible after the chosen moment are offered.
+2. **Pour** (shown with several stores): all of them, even future ones, or only some.
+3. **Seulement si** (hidden until added): amount, city, product or status. All conditions must be true.
+4. **Alors:** up to 8 steps: ask the customer, send a message, wait, ship, change the status, alert the seller. Only the steps possible after the chosen moment are offered.
 
 - **Changing a part:** tapping it opens a small window, already filled in, such as 2 hours for a wait.
 - **Order:** up and down buttons, or drag with the dots.
@@ -139,8 +144,8 @@ What customers received, newest first, with the customer and order number. Simul
 
 Opened from **Réglages**.
 
-- **Shows:** Ellectroma and each delivery company, as "Connectée", "Non connectée" or "Problème", with the time of the last exchange. WhatsApp is shown as ready or not. The platform manages it, so the seller has nothing to set up.
-- **Ellectroma:** opens step 2 of the setup. "Créer une nouvelle clé" asks first, because the old one stops working.
+- **Shows:** each store and each delivery company, as "Connectée", "Non connectée" or "Problème", with the time of the last exchange. WhatsApp is shown as ready or not. The platform manages it, so the seller has nothing to set up.
+- **Stores:** "Ajouter une boutique" opens the cards of step 2. A store's page has its name, its address and key, the orders of the last 30 days if it can give them, the address that receives the statuses, and "Déconnecter", which keeps its orders. "Créer une nouvelle clé" asks first, because the old one stops working.
 - **Delivery companies:** the connected ones, with "Habituel" on the default one, then "Ajouter un livreur". Its page shows the state, the access details half hidden, "Remplacer mes accès", "En faire mon livreur habituel" and "Déconnecter".
 - **Choix du livreur:** the usual company, then another one for some cities. If a company has a problem, the order waits.
 - **Villes à reconnaître:** one card per city, with the company's list. The most similar names come first, but the seller always chooses. Waiting orders then continue. A choice can be corrected later.
@@ -158,7 +163,15 @@ The only page where technical words are allowed. It is opened from the bottom of
 ## Demo path
 
 1. Turn on "Confirmer sur WhatsApp" and "Envoyer au livreur".
-2. Place an order in the Ellectroma copy with a fake customer.
+2. Place a fake order with "Boutique Démo", or in the Ellectroma copy once it is connected.
 3. Open its journey, reply "Oui" and watch the parcel being prepared.
 4. Move the delivery forward to "Livrée".
-5. Show the same status in Ellectroma, then the figures on **Accueil**.
+5. Show the figures on **Accueil**.
+
+## Administration
+
+At `/administration`, for the admin only, with its own login and no link from the clients' pages.
+
+- **Shows:** every client, newest first: shop, name, email, sign-up date, setup progress, number of real orders and connections to check. A search by name, shop or email.
+- **Action:** "Bloquer", after a confirmation, and "Débloquer".
+- **Blocked client:** returns to the login page, which says "Votre compte est bloqué. Contactez MyFlow pour le rouvrir."

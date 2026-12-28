@@ -63,6 +63,7 @@ return [
         'buttons' => 'Écrivez un texte court dans chaque bouton, 20 caractères au maximum.',
         'same_buttons' => 'Deux boutons ont le même texte. Changez l’un des deux.',
         'time' => 'Écrivez une durée en chiffres, 14 jours au maximum.',
+        'no_store' => 'Choisissez au moins une boutique.',
         'no_company' => 'Ce livreur n’existe plus. Choisissez-en un autre.',
         'no_total' => 'Écrivez un montant en chiffres, par exemple 300.',
         'no_city' => 'Écrivez au moins une ville.',

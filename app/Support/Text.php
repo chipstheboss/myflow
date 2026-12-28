@@ -50,7 +50,7 @@ class Text
             '{boutique}' => (string) $order->seller->shop_name,
             '{commande}' => $order->number,
             '{produit}' => self::products($order->items ?? []),
-            '{total}' => $order->total === null ? '' : __($arabic ? 'darija.amount' : 'orders.amount', ['total' => $order->amount()]),
+            '{total}' => $order->total === null ? '' : ($arabic && $order->currency === 'MAD' ? __('darija.amount', ['total' => $order->amount()]) : $order->price()),
             '{ville}' => $order->city,
             '{livreur}' => (string) $company,
             '{suivi}' => (string) $order->tracking_number,

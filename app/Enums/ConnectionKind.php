@@ -2,9 +2,9 @@
 
 namespace App\Enums;
 
+/** Which store type or delivery company it is stays in the connection's "company". */
 enum ConnectionKind: string
 {
-    case Ellectroma = 'ellectroma';
-    /** Any delivery company. Which one is in the connection's "company". */
+    case Store = 'store';
     case Courier = 'courier';
 }

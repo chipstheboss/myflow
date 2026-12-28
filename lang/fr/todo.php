@@ -5,6 +5,8 @@ return [
     'nothing' => 'Tout est à jour. Rien à faire pour le moment.',
     'groups' => [
         'no_answer' => 'Clients à appeler',
+        'store' => 'Changements demandés par votre boutique',
+        'contact' => 'Informations à vérifier',
         'city' => 'Villes non reconnues',
         'message' => 'Messages qui n’ont pas marché',
         'delivery' => 'Livraisons échouées',

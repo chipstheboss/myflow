@@ -9,6 +9,10 @@ return [
     'saved' => 'Enregistré à :time.',
     'content' => 'Contenu de l’automatisation',
     'when' => 'Quand',
+    'stores' => 'Pour',
+    'all_stores' => 'toutes vos boutiques',
+    'all_stores_note' => 'Même celles que vous connecterez plus tard.',
+    'some_stores' => 'Seulement certaines',
     'if' => 'Seulement si',
     'and' => 'Et si',
     'then' => 'Alors',
@@ -44,6 +48,7 @@ return [
     // Titles of the small windows, and names of the choices
     'panel' => [
         'when' => 'Quand commencer ?',
+        'stores' => 'Pour quelles boutiques ?',
         'add' => 'Que faire ensuite ?',
         'add-condition' => 'Seulement pour certaines commandes',
         'send_message' => 'Envoyer un message',
@@ -131,6 +136,7 @@ return [
     // The summary, built from what is saved
     'sentence' => [
         'when' => 'Quand :event,',
+        'stores' => ' pour :stores,',
         'if' => ' seulement si :conditions,',
         'and' => ' et si ',
         'or' => ' ou ',
@@ -174,6 +180,7 @@ return [
     ],
     'missing' => [
         'event' => '(moment à choisir)',
+        'stores' => '(boutique à choisir)',
         'time' => '(durée à choisir)',
         'total' => 'le montant est (à remplir)',
         'city' => 'la ville est (à remplir)',
@@ -190,6 +197,7 @@ return [
         'status_too_late' => 'Ce statut ne peut plus changer à ce moment-là. Retirez cette étape.',
         'cancelled' => 'La commande est annulée à ce moment-là : rien à expédier. Retirez cette étape.',
         'not_confirmed' => 'La commande n’est pas encore confirmée. Avant cette étape, demandez au client et attendez son « oui ».',
+        'no_store' => 'Aucune des boutiques choisies n’est connectée. Choisissez-en une autre, ou reconnectez-la.',
         'no_courier' => 'Aucun livreur n’est connecté. Connectez-en un pour expédier.',
         'courier_off' => 'Ce livreur n’est plus connecté. Choisissez-en un autre, ou reconnectez-le.',
         'usual_courier_off' => 'Votre livreur habituel n’est pas choisi ou n’est plus connecté. Choisissez un autre livreur, ou changez votre livreur habituel.',

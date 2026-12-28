@@ -4,6 +4,7 @@ namespace App\Automations;
 
 use App\Couriers\Couriers;
 use App\Enums\OrderEventType;
+use App\Models\Connection;
 use Illuminate\Support\Str;
 
 /** Says in plain French what is really saved, even when it is incomplete. The editor's lines use the same words. */
@@ -16,6 +17,9 @@ class Summary
     public static function sentence(array $definition, bool $quotes = true): string
     {
         $text = __('editor.sentence.when', ['event' => self::event($definition['start'])]);
+        if (isset($definition['stores'])) {
+            $text .= __('editor.sentence.stores', ['stores' => self::stores($definition['stores'])]);
+        }
         if ($definition['conditions'] !== []) {
             $text .= __('editor.sentence.if', ['conditions' => implode(__('editor.sentence.and'), array_map(self::condition(...), $definition['conditions']))]);
         }
@@ -29,6 +33,18 @@ class Summary
 
         // Not squish(): it would break the French hard spaces.
         return trim((string) preg_replace('/ {2,}/', ' ', $text)).'.';
+    }
+
+    /** @param list<int>|null $ids */
+    public static function stores(?array $ids): string
+    {
+        $names = $ids === null ? null : Connection::stores()->whereIn('id', $ids)->map->name()->values()->all();
+
+        return match ($names) {
+            null => __('editor.all_stores'),
+            [] => __('editor.missing.stores'),
+            default => self::either($names),
+        };
     }
 
     /**

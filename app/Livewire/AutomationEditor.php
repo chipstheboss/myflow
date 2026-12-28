@@ -81,7 +81,7 @@ class AutomationEditor extends Component
 
     public function open(string $panel): void
     {
-        abort_unless(in_array($panel, ['when', 'add', 'add-condition'], true) || $this->position($panel) !== null, 404);
+        abort_unless(in_array($panel, ['when', 'stores', 'add', 'add-condition'], true) || $this->position($panel) !== null, 404);
         $this->panel = $panel;
         $this->touched = false;
         $this->before = [];
@@ -94,6 +94,7 @@ class AutomationEditor extends Component
         $this->touched = true;
         match (true) {
             $this->panel === 'when' => $this->draft['start'] = $this->readStart(),
+            $this->panel === 'stores' => $this->readStores(),
             str_starts_with($this->panel, 'condition.') => $this->change('conditions', $this->readCondition(...)),
             str_starts_with($this->panel, 'step.') => $this->change('steps', $this->readStep(...)),
             default => null,
@@ -214,6 +215,7 @@ class AutomationEditor extends Component
             'steps' => array_filter(Definition::stepNames(), fn ($do) => ! ($do === 'create_parcel' && in_array($do, array_column($this->draft['steps'], 'do'), true)) && Readiness::fits($do, $this->event())),
             'couriers' => array_map(fn (Connection $one) => $one->name(), $connected),
             'usual' => $usual?->name(),
+            'stores' => $this->stores(),
             'example' => isset($this->part()['text']) ? Words::example($this->part()['text'], $this->seller(), $this->part()['do'] === 'alert_seller') : null,
         ])->title(__('editor.title'));
     }
@@ -280,6 +282,7 @@ class AutomationEditor extends Component
         };
 
         return match (true) {
+            $panel === 'stores' => ['all' => isset($this->draft['stores']) ? '0' : '1', 'ids' => array_map(strval(...), $this->draft['stores'] ?? [])],
             $part === null => [],
             $panel === 'when' => ['event' => (string) $part['event']] + $time($part['after_minutes'] ?? 120),
             isset($part['field']) => ['is' => $part['is'], 'value' => match ($part['field']) {
@@ -311,6 +314,25 @@ class AutomationEditor extends Component
         $size = ['minutes' => 1, 'hours' => 60, 'days' => 1440][$this->text('unit')] ?? 60;
 
         return ctype_digit($amount) && strlen($amount) <= 6 && (int) $amount > 0 ? (int) $amount * $size : null;
+    }
+
+    /** All of them, even those connected later, or only the ones ticked. */
+    private function readStores(): void
+    {
+        if ($this->text('all') !== '0') {
+            unset($this->draft['stores']);
+
+            return;
+        }
+        $ticked = is_array($this->form['ids'] ?? null) ? $this->form['ids'] : [];
+        $this->draft['stores'] = array_values(array_filter(array_keys($this->stores()), fn (int $id) => in_array((string) $id, array_map(fn ($one) => is_scalar($one) ? (string) $one : '', $ticked), true)));
+    }
+
+    /** @return array<int, string> the seller's stores, and those already chosen even if disconnected since */
+    private function stores(): array
+    {
+        return Connection::stores()->filter(fn (Connection $store) => $store->hasAccess() || in_array($store->id, $this->draft['stores'] ?? [], true))
+            ->mapWithKeys(fn (Connection $store) => [$store->id => $store->name()])->all();
     }
 
     /** @return array<string, mixed> */

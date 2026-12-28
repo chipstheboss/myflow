@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Models\Alert;
 use App\Models\Connection;
 use App\Models\Order;
+use App\Stores\Stores;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -17,19 +18,21 @@ final class ToDo
 
     /** @var array<string, list<string>> */
     private const ALERTS = [
+        'contact' => ['phone_unclear', 'city_unclear'],
+        'store' => ['store_cancel_late', 'store_change_late'],
         'city' => ['city_unknown'],
         'message' => ['message_uncertain', 'message_failed', 'message_limit', 'step_failed'],
-        'parcel' => ['parcel_uncertain', 'parcel_failed', 'parcel_refused', 'parcel_after_cancel', 'not_confirmed', 'address_incomplete'],
+        'parcel' => ['parcel_uncertain', 'parcel_failed', 'parcel_refused', 'parcel_after_cancel', 'not_confirmed', 'address_incomplete', 'other_currency'],
         'company' => ['courier_rejected', 'courier_missing'],
     ];
 
     /** They disappear alone once solved, so the seller has nothing to tick. */
-    private const SOLVED_ALONE = ['city_unknown', 'courier_rejected', 'courier_missing'];
+    private const SOLVED_ALONE = ['phone_unclear', 'city_unclear', 'city_unknown', 'courier_rejected', 'courier_missing'];
 
     /** @return Collection<int, Connection> */
     public static function connections(): Collection
     {
-        return Connection::whereNotNull('problem')->whereIn('company', ['', ...Couriers::codes()])->oldest('id')->get();
+        return Connection::where(fn ($query) => $query->whereNotNull('problem')->orWhereNotNull('send_problem'))->whereIn('company', [...Stores::codes(), ...Couriers::codes()])->oldest('id')->get();
     }
 
     /**
@@ -58,15 +61,19 @@ final class ToDo
         // What the seller's own automations wrote, unless it is already said above.
         $groups['own'] = self::alerts($open()->where('key', 'not like', 'problem:%')->whereNotIn('order_id', $listed));
 
-        return array_filter(array_replace(array_flip(['no_answer', 'city', 'message', 'delivery', 'parcel', 'company', 'own']), $groups), fn ($group) => $group['total'] > 0);
+        return array_filter(array_replace(array_flip(['no_answer', 'store', 'contact', 'city', 'message', 'delivery', 'parcel', 'company', 'own']), $groups), fn ($group) => $group['total'] > 0);
     }
 
     /** @return array<string, mixed> */
     private static function alerts($query): array
     {
-        return ['total' => (clone $query)->count(), 'more' => null, 'items' => $query->with('order')->oldest('id')->limit(self::SHOWN)->get()->map(function (Alert $alert) {
+        $total = (clone $query)->count();
+
+        // Most groups are empty: nothing more to ask.
+        return ['total' => $total, 'more' => null, 'items' => $total === 0 ? [] : $query->with('order')->oldest('id')->limit(self::SHOWN)->get()->map(function (Alert $alert) {
             $problem = Str::after($alert->key, 'problem:');
-            $route = ['city_unknown' => route('settings.cities'), 'courier_missing' => route('settings.connect'), 'courier_rejected' => route('settings.connect')][$problem] ?? null;
+            $fix = route('orders.show', [$alert->order_id, 'corriger' => 1]);
+            $route = ['phone_unclear' => $fix, 'city_unclear' => $fix, 'city_unknown' => route('settings.cities'), 'courier_missing' => route('settings.connect'), 'courier_rejected' => route('settings.connect')][$problem] ?? null;
 
             return [
                 'order' => $alert->order, 'texts' => [$alert->text], 'link' => $route === null ? null : [__("alerts.links.$problem"), $route],

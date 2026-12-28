@@ -25,8 +25,8 @@ use App\Models\Order;
 use App\Models\Parcel;
 use App\Models\Seller;
 use App\Services\OrderFlow;
+use App\Stores\FakeOrder;
 use App\Stores\IncomingOrder;
-use App\Stores\SimulatedStore;
 use App\Support\Tenant;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -61,7 +61,7 @@ class TestModeTest extends TestCase
         Http::preventStrayRequests();
         $this->seller = Seller::factory()->create(['shop_name' => 'Boutique Essai', 'shop_city' => 'Rabat'])->fresh();
         $this->actingAs($this->seller);
-        $this->store = Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x']]);
+        $this->store = Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x']]);
     }
 
     private function testing(array $definition, array $order = []): Testable
@@ -423,7 +423,7 @@ class TestModeTest extends TestCase
     public function test_only_a_fake_order_can_start_a_test(): void
     {
         $this->expectException(HttpException::class);
-        $fake = (new SimulatedStore)->readOrder();
+        $fake = FakeOrder::make();
         app(OrderFlow::class)->startTest(new IncomingOrder($fake->number, 'a', 'b', 'c', 'd', '1', [], false), Templates::for('thanks')->version);
     }
 }

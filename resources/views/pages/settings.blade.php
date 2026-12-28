@@ -11,11 +11,18 @@
         <x-button variant="quiet" class="mt-2" :href="route('setup', 1)">{{ __('pages.settings.edit_shop') }}</x-button>
     </x-card>
     <x-card :title="__('pages.settings.connections')">
-        @foreach ([$store, ...$couriers] as $connection)
+        @if ($stores->isEmpty())
             <div class="border-line border-t py-4 first-of-type:border-t-0 first-of-type:pt-0">
-                <p class="mb-2 flex flex-wrap items-center gap-2 font-medium">{{ $connection?->name() ?? __('connections.ellectroma') }} @if ($connection?->company && $connection->company === $seller->courier)<x-badge>{{ __('pages.settings.usual') }}</x-badge>@endif</p>
-                <x-connection :connection="$connection" :words="$connection?->company ? 'connections.state_courier' : 'connections.state'" />
-                <x-button variant="quiet" class="mt-1" :href="$connection?->link() ?? route('setup', 2)">{{ __('pages.settings.manage', ['name' => $connection?->name() ?? __('connections.ellectroma')]) }}</x-button>
+                <p class="mb-2 font-medium">{{ __('stores.none') }}</p>
+                <x-connection :connection="null" />
+            </div>
+        @endif
+        @foreach ([...$stores, ...$couriers] as $connection)
+            @php($isStore = $connection->kind === App\Enums\ConnectionKind::Store)
+            <div class="border-line border-t py-4 first-of-type:border-t-0 first-of-type:pt-0">
+                <p class="mb-2 flex flex-wrap items-center gap-2 font-medium">{{ $connection->name() }} @if (! $isStore && $connection->company === $seller->courier)<x-badge>{{ __('pages.settings.usual') }}</x-badge>@endif</p>
+                <x-connection :connection="$connection" :words="$isStore ? 'connections.state' : 'connections.state_courier'" />
+                <x-button variant="quiet" class="mt-1" :href="$connection->link()">{{ __('pages.settings.manage', ['name' => $connection->name()]) }}</x-button>
             </div>
         @endforeach
         @if ($couriers->isEmpty())
@@ -25,6 +32,7 @@
             </div>
         @endif
         <div class="border-line flex flex-wrap items-center gap-x-6 border-t pt-3">
+            <x-button variant="quiet" :href="route('settings.stores')">{{ __('pages.settings.add_store') }}</x-button>
             <x-button variant="quiet" :href="route('settings.connect')">{{ __('pages.settings.add_courier') }}</x-button>
             <x-button variant="quiet" :href="route('settings.couriers')">{{ __('pages.settings.courier_choice') }}</x-button>
             <x-button variant="quiet" :href="route('settings.cities')">{{ __('pages.settings.cities') }}@if ($unknownCities) ({{ $unknownCities }})@endif</x-button>

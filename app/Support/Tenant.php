@@ -12,7 +12,8 @@ class Tenant
 
     public function id(): ?int
     {
-        return $this->sellerId ?? Auth::id();
+        // Always the sellers' login: an admin with the same number is not that seller.
+        return $this->sellerId ?? Auth::guard('web')->id();
     }
 
     public function run(int $sellerId, Closure $work): mixed

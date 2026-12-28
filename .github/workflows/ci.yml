@@ -114,7 +114,7 @@ jobs:
         run: |
           php docker/make-env.php
           docker compose up --no-build --wait
-      - name: Follow the setup, check the design at three widths, create and test automations, follow two deliveries, then use the daily screens with 1,000 fake orders
+      - name: Follow the setup, check the design at three widths, create and test automations, follow two deliveries, use the daily screens with 1,000 fake orders, bring orders in every way, then open the admin's pages
         working-directory: tests/browser
         run: |
           npm ci
@@ -124,6 +124,8 @@ jobs:
           node testmode.mjs
           node delivery.mjs
           node tracking.mjs
+          node stores.mjs
+          node admin.mjs
       - name: Show the service logs
         if: failure()
         run: docker compose logs --tail 100

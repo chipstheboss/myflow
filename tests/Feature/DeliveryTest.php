@@ -67,7 +67,7 @@ class DeliveryTest extends TestCase
         Queue::connection('redis')->clear('default');
         Http::preventStrayRequests();
         $this->seller = $this->newSeller();
-        $this->store = Connection::create(['kind' => 'ellectroma', 'credentials' => ['key' => 'x']]);
+        $this->store = Connection::create(['kind' => 'store', 'company' => 'custom_site', 'credentials' => ['key' => 'x']]);
         Templates::activate(Templates::for('confirm_ship'));
     }
 
@@ -503,6 +503,11 @@ class DeliveryTest extends TestCase
         $this->get('/reglages')->assertSee('Livreur C');
         $this->get('/reglages/livreurs')->assertSee('Livreur C');
         $order = $this->confirmed(with: ['city' => 'Village sans liste']);
+        $this->assertSame([[], 'Confirmée'], [$c->requests, $order->status->label()], 'nobody recognises this city yet');
+        // The seller looks at it and keeps it.
+        $this->assertTrue(app(OrderFlow::class)->correct($order, $order->customer_name, $order->customer_phone, 'Village sans liste', $order->address));
+        $this->work();
+        $order->refresh();
         $this->assertSame([OrderStatus::ParcelCreated, 'Village sans liste'], [$order->status, $c->requests[0]->city]);
         $this->schedule('+1 day');
         $this->assertSame(0, $c->asked);

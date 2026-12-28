@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Models\Concerns\BelongsToSeller;
+use App\Stores\IncomingOrder;
 use App\Support\Text;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -17,8 +18,11 @@ class Order extends Model
 {
     use BelongsToSeller;
 
+    protected $attributes = ['currency' => 'MAD', 'payment_method' => IncomingOrder::CASH, 'city_unclear' => false, 'automated' => true];
+
     protected $fillable = [
         'connection_id', 'number', 'is_test', 'customer_name', 'customer_phone', 'city', 'address', 'total', 'items',
+        'external_id', 'currency', 'payment_method', 'ordered_at', 'store_changed_at', 'city_unclear', 'automated', 'created_at',
         'status', 'status_changed_at', 'tracking_number', 'asked_at', 'answered_at', 'callback_at', 'test_version_id',
     ];
 
@@ -40,6 +44,10 @@ class Order extends Model
     {
         return [
             'is_test' => 'boolean',
+            'city_unclear' => 'boolean',
+            'automated' => 'boolean',
+            'ordered_at' => 'datetime',
+            'store_changed_at' => 'datetime',
             'items' => 'array',
             'total' => 'decimal:2',
             'status' => OrderStatus::class,
@@ -103,6 +111,29 @@ class Order extends Model
         return $this->test_version_id !== null;
     }
 
+    /** Where it comes from, even if this store has been disconnected since. */
+    public function connection(): BelongsTo
+    {
+        return $this->belongsTo(Connection::class);
+    }
+
+    /** Orders whose money the delivery company collects. */
+    public function scopeCash(Builder $query): void
+    {
+        $query->where('orders.payment_method', IncomingOrder::CASH)->where('orders.currency', 'MAD');
+    }
+
+    public function isCash(): bool
+    {
+        return $this->payment_method === IncomingOrder::CASH;
+    }
+
+    /** What the delivery company asks the customer for: nothing when the store was already paid. */
+    public function toCollect(): string
+    {
+        return $this->isCash() ? (string) $this->total : '0.00';
+    }
+
     public function testVersion(): BelongsTo
     {
         return $this->belongsTo(AutomationVersion::class, 'test_version_id');
@@ -122,6 +153,14 @@ class Order extends Model
     public function amount(): string
     {
         return number_format((float) $this->total, 2, ',', "\u{a0}");
+    }
+
+    /** With its currency: 1 249,00 DH */
+    public function price(?float $amount = null): string
+    {
+        $amount = $amount === null ? $this->amount() : number_format($amount, 2, ',', "\u{a0}");
+
+        return $this->currency === 'MAD' ? __('orders.amount', ['total' => $amount]) : "$amount\u{a0}{$this->currency}";
     }
 
     public function messages(): HasMany
