@@ -116,7 +116,7 @@ docker run --rm httpd:2-alpine ab -c 40 -t 300 -n 1000000 https://ADDRESS/tarifs
 - **In the cluster**, GitHub can change its environment only. It cannot read the secrets or open a terminal in a container.
 - **Containers** run without root, on a read-only disk. The cluster refuses the others.
 - **Network**: everything is refused except what `k8s/base/network.yaml` lists. An environment cannot reach the other one.
-- **HTTPS** everywhere from outside, with certificates renewed automatically. The server accepts SSH from your address only, with a key.
+- **HTTPS** everywhere from outside, with certificates renewed automatically. The server accepts SSH only from your internet provider's network, with a key.
 - **`APP_KEY`** in the key vault encrypts the access details of the stores and companies: without it, a copy of the database cannot be fully read.
 
 ## Limits

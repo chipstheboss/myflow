@@ -5,7 +5,7 @@ variable "location" {
 
 variable "server_size" {
   type    = string
-  default = "Standard_B2ms" # 2 processors, 8 GB of memory
+  default = "Standard_B2as_v2" # 2 processors, 8 GB of memory
 }
 
 variable "suffix" {
@@ -16,6 +16,6 @@ variable "suffix" {
 variable "admin_public_key" { type = string }
 
 variable "admin_address" {
-  description = "The only address that may use SSH."
+  description = "The only addresses that may use SSH."
   type        = string
 }

@@ -2,7 +2,7 @@
 misconfigurations:
   - id: AZU-0047
     paths: [infra/terraform/modules/network/main.tf]
-    statement: A website is open to everybody. The cluster's door also, because GitHub's addresses change; it asks for a key. SSH is limited to one address.
+    statement: A website is open to everybody. The cluster's door also, because GitHub's addresses change; it asks for a key. SSH is limited to the network of one provider.
   - id: AZU-0013
     paths: [infra/terraform/foundation/main.tf]
     statement: GitHub reads its key from addresses that change. Azure checks the identity, and each identity reads one secret only.

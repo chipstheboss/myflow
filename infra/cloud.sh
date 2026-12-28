@@ -35,8 +35,9 @@ output() { tf environment output "-$1" "$2" | tr -d '\r'; }
 environment_variables() {
     export TF_VAR_location=$region TF_VAR_suffix=$suffix
     TF_VAR_admin_public_key=$(tr -d '\r' < "$key.pub")
-    # Only this computer may use SSH.
-    TF_VAR_admin_address=$(curl -fsS --max-time 10 https://checkip.amazonaws.com)/32
+    # Only the network of this computer's internet provider may use SSH, and with the key: many providers change the exact address all the time.
+    # With a fixed address, give it: MYFLOW_ADMIN_ADDRESS=203.0.113.7/32
+    TF_VAR_admin_address=${MYFLOW_ADMIN_ADDRESS:-$(curl -fsS --max-time 10 https://checkip.amazonaws.com | cut -d. -f1,2).0.0/16}
     export TF_VAR_admin_public_key TF_VAR_admin_address
 }
 
