@@ -43,11 +43,14 @@ spec:
             - { name: data, mountPath: /loki }
       volumes:
         - { name: config, configMap: { name: loki } }
-  volumeClaimTemplates:
-    - metadata: { name: data }
-      spec:
-        accessModes: [ReadWriteOnce]
-        resources: { requests: { storage: 5Gi } }
+        - { name: data, persistentVolumeClaim: { claimName: loki } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: loki }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 5Gi } }
 ---
 apiVersion: v1
 kind: Service

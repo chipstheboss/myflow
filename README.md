@@ -21,7 +21,7 @@ A seller can create an account, follow the guided setup, test an automation with
 - [x] Orders from any store: signed requests, a CSV file, by hand and a simulated shop, statuses sent back, several stores for each seller
 - [ ] Ellectroma connection
 - [x] Kubernetes on a PC: deployment without interruption, refusal of a broken version, rollback, monitoring, alerts received
-- [ ] Recette and production at Azure: written (Terraform, Ansible), never created there
+- [ ] Recette and production at Azure: the server, Kubernetes and the monitoring are created there by one command. No website deployed there yet
 - [ ] Real WhatsApp messages: built from the documentation, never tried with a real account
 - [ ] Real Ozon Express parcels
 - [ ] A first real parcel with Sendit and Atlas Livraison: both are written from their documentation and tested with fake answers only
