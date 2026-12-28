@@ -23,6 +23,7 @@ A seller can create an account, follow the guided setup, test an automation with
 - [ ] Production on a VPS: HTTPS, deployment, backup, rollback, monitoring
 - [ ] Real WhatsApp messages: built from the documentation, never tried with a real account
 - [ ] Real Ozon Express parcels
+- [ ] A first real parcel with Sendit and Atlas Livraison: both are written from their documentation and tested with fake answers only
 
 A box is ticked only after the part has been tested. Anything still simulated will be labelled here.
 
@@ -92,6 +93,7 @@ node delivery.mjs
 node tracking.mjs
 node stores.mjs
 node admin.mjs
+node site.mjs
 ```
 
 To see the screens with many orders, add fake ones to your local account:

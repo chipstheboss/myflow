@@ -1,6 +1,6 @@
 # Connect your own site
 
-For the developer of a seller's site. The seller gives you an address and a secret key, shown in MyFlow under "Mon propre site". Keep the key on your server, never in the pages of the site.
+For the developer of a seller's site. You and the seller share a secret key, and MyFlow gives an address. Either your site creates the key and the seller pastes it in "Connexions" (16 to 255 characters, random, without spaces), or MyFlow creates it under "Mon propre site". The address is shown right after. Keep the key on your server, never in the pages of the site.
 
 ## Sign every request
 

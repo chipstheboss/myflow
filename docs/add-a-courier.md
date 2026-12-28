@@ -16,7 +16,7 @@ Write what is still unknown in "Not confirmed yet" in [architecture.md](architec
 
 ## Steps
 
-1. **Write the class** in `app/Couriers/Companies`, extending `Connector`. Fill in `name()`, `fields()` and `createParcel()`.
+1. **Write the class** in `app/Couriers/Companies`, extending `OnlineConnector`, which already turns a silence, an error of the server and too many requests into the right exception. Fill in `name()`, `fields()` and `createParcel()`.
 2. **Add what it offers:** list it in `FEATURES` and write the method. Leave out the rest: MyFlow adapts.
 
    | Feature | Method | Without it |
@@ -44,7 +44,7 @@ Write what is still unknown in "Not confirmed yet" in [architecture.md](architec
    | Timeout, server error, unreadable answer | `NoAnswer` | Never creates again: the first parcel may exist |
 
    When in doubt, use `NoAnswer`. Keep requests under 60 seconds, and never put a key or a customer's details in an exception.
-5. **Add the line** in `config/couriers.php`. The code on the left is saved with each parcel, so never change it.
+5. **Add the line** in `config/couriers.php`. The code on the left is saved with each parcel, so never change it. Remove it from `soon`, and put its logo in `public/couriers`, as a WebP file with the same word as name.
 6. **A new kind of field?** Add it to `Connector::FIELDS` and its words to `lang/fr/couriers.php`.
 7. **Test it:** extend `Tests\Couriers\CourierContract` in `tests/Feature/Couriers`, with `Http::fake` and the recorded answers. All the shared tests must pass. A skipped one must be a feature the company does not offer.
 
@@ -55,4 +55,4 @@ Write what is still unknown in "Not confirmed yet" in [architecture.md](architec
 
 8. **Try the real one** with a parcel you are allowed to create and cancel. Fake answers prove nothing about the real company. Say what was tested.
 
-`DemoA` (sends its news) and `DemoB` (must be asked) are two short examples. Both are simulated.
+`DemoA` (sends its news) and `DemoB` (must be asked) are two short examples. Both are simulated. `Sendit` and `Atlas` are real.

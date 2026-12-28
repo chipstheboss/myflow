@@ -10,8 +10,8 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 
 ## Scope
 
-- In: seller accounts, any type of store (own site, file, by hand, simulated shop), Ellectroma, Ozon Express, two simulated couriers, ready-made automations, simple editor, test mode, order tracking, dashboard.
-- Out: payments, subscriptions, other real couriers, AI, teams, a drag-and-drop canvas.
+- In: seller accounts, any type of store (own site, file, by hand, simulated shop), Ellectroma, Sendit, Atlas Livraison, Ozon Express, two simulated couriers, ready-made automations, simple editor, test mode, order tracking, dashboard.
+- Out: payments, subscriptions, AI, teams, a drag-and-drop canvas.
 
 ## Rules
 
@@ -33,7 +33,7 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 - Change a connection's state with its own methods, which write directly to the database: an order and a check can arrive together.
 - Clients are `Seller` (guard `web`), admins are `Admin` (guard `admin`, made only by `admin:create`). Never add a role to the sign-up. Only `Livewire\Admin` reads several sellers. It shows a customer's name and city on the client's page, never their phone, address or messages. A seller gets a 403 there (`RefuseSellers`).
 - In the engine, lock the order, then the run. Never call an outside service inside a transaction. A service throws `NotDelivered` only when it surely did nothing: any other error is never retried.
-- A delivery company is one class and one line in `config/couriers.php`: follow `docs/add-a-courier.md`. Nothing else may name a company. Only `ParcelTracker` changes where a parcel is. Never move an order to another company.
+- A delivery company is one class and one line in `config/couriers.php`: follow `docs/add-a-courier.md`. Nothing else may name a company, except its help in `lang/fr/couriers.php`. A company without documentation stays in `soon` of `config/couriers.php`: its logo is shown and no key is asked for. Only `ParcelTracker` changes where a parcel is. Never move an order to another company.
 - A type of store is one class, one line in `config/stores.php` and its words in `lang/fr/stores`: follow `docs/add-a-store.md`. What a store sends goes through `StoreInbox`, and what it is told through `StoreOutbox`. An order is its connection and `external_id`, never its number. An unclear phone or city is never guessed.
 - Show an amount with `Order::price()`, and ask the customer for `toCollect()` only.
 - Change an automation only with `publish()`, or `saveDraft()` while the seller writes it. A new kind of step or condition needs its words in `Summary`, its default in `Draft` and its impossible cases in `Readiness`. Test waiting times with `travelTo` and a daytime hour: nothing is sent at night.
@@ -47,6 +47,7 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 - The setup's shortest path is 10 presses, counted by `setup.mjs`. Do not add one without a reason.
 
 - Build screens from `resources/views/components` and check them on `/composants`. Use only the theme values of `resources/css/app.css`: other Tailwind colors, text sizes and corners are switched off, so they silently do nothing.
+- The public website (`views/site`, `components/site`, `lang/fr/site.php`) shares the app's colors and font, with larger sizes in `resources/css/site.css`: change a color in both files. It promises only what MyFlow really does. What the owner has not supplied is an `x-site.todo`, never an invented figure, price, client or logo.
 - One `x-button` of the main variant per screen. Confirm anything that cannot be undone with `x-confirm`. An error says what happened, then what to do.
 
 ## Checks
@@ -54,7 +55,7 @@ Latest stable Laravel, Livewire, Tailwind CSS, PostgreSQL, Redis queue, Docker C
 Copy-paste commands are in `README.md`. All of them must pass before a change is finished:
 
 - `compose.test.yaml` for `php artisan test` (PostgreSQL and Redis) and `vendor/bin/pint --test`
-- In `tests/browser`: `node setup.mjs` (complete setup on a phone), `node delivery.mjs` (a delivery with each simulated company), `node automations.mjs` (create and edit automations, on a phone and with the keyboard only), `node testmode.mjs` (message editor and test mode), `node tracking.mjs` (Suivi, order page and Accueil with 1,000 fake orders, and a parcel found again), `node stores.mjs` (every way to bring orders, a correction, one store's automation), `node admin.mjs` (the admin's pages, the errors, a refused and a blocked client) and `node design.mjs` (components and menu pages at 375, 768 and 1280 px, accessibility, keyboard). Look at the screenshots after a visual change.
+- In `tests/browser`: `node setup.mjs` (complete setup on a phone), `node delivery.mjs` (a delivery with each simulated company), `node automations.mjs` (create and edit automations, on a phone and with the keyboard only), `node testmode.mjs` (message editor and test mode), `node tracking.mjs` (Suivi, order page and Accueil with 1,000 fake orders, and a parcel found again), `node stores.mjs` (every way to bring orders, a correction, one store's automation), `node admin.mjs` (the admin's pages, the errors, a refused and a blocked client), `node site.mjs` (the public website) and `node design.mjs` (components and menu pages at 375, 768 and 1280 px, accessibility, keyboard). Look at the screenshots after a visual change.
 
 The images contain the code, so rebuild them after every change.
 

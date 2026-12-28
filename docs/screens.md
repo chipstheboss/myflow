@@ -7,13 +7,13 @@ Built so far: sign-up, sign-in, the guided setup, automations, the test mode, **
 - Designed for a 360 px wide phone first. One column, one main button, large enough to press with a thumb.
 - The menu has five items and never more: **Accueil**, **Suivi**, **Automatisations**, **Messages** and **Réglages**. It is a bar at the bottom on phones and a side menu from 768 px. It is hidden during the guided setup, which shows one task at a time.
 - A status always has a word and an icon, never only a color.
-- One main (solid blue) button per screen. An empty page gives the benefit in one sentence and one button to start.
+- One main (solid, nearly black) button per screen. An empty page gives the benefit in one sentence and one button to start.
 - Errors say what happened and what to do next. Technical details appear only in "Avancé".
 - Anything simulated carries the label **Test**.
 
 ### Look
 
-The idea is a parcel's route: solid blue for the road already travelled, a yellow stop for where things are now, dots for the road ahead. It appears in the order journey, the setup steps, waiting and empty pages. Every color, text size, space and corner is set once in `resources/css/app.css`. `/composants` shows all components, in development only.
+The idea is a parcel's route: solid teal for the road already travelled, a yellow stop for where things are now, dots for the road ahead. It appears in the order journey, the setup steps, waiting and empty pages. Every color, text size, space and corner is set once in `resources/css/app.css`. `/composants` shows all components, in development only.
 
 ### Words shown to the seller
 
@@ -32,6 +32,16 @@ The idea is a parcel's route: solid blue for the road already travelled, a yello
 | `returned` | Retournée |
 
 "À vérifier" is a warning added to a status, not a status.
+
+## 0. Site public
+
+At `/` for a visitor. A logged-in seller gets **Accueil** at the same address (`ShowSite`).
+
+- **Built so far:** the home page and Tarifs (`/tarifs`): three packs, Départ, Croissance and Pro, then a table with all the options or only the differences. The packs only describe: nothing in the app limits a seller to one.
+- **Look:** the colors and font of the app, with larger sizes, in `resources/css/site.css`. Its pieces are in `components/site`.
+- **Home page:** the promise, with "Créer mon compte", "Voir les tarifs" and "Se connecter", then the problem, the solution, the three packs, and each function in detail.
+- **To supply:** everything marked `[PLACEHOLDER : …]` on the page, listed in `todo` in `lang/fr/site.php`.
+- **Pictures:** `public/site` holds real screens with fake orders, taken by `tracking.mjs`.
 
 ## 1. Inscription et connexion
 
@@ -147,9 +157,11 @@ What customers received, newest first, with the customer and order number. Simul
 
 Opened from **Réglages**.
 
+- **Paste and save** (`ConnectKeys`): the page starts with "Votre site" and "Votre livreur". Each takes a key and "Enregistrer". A website then gets the address to paste in its settings, until its first order arrives. The key field of the delivery company is always visible: the key can be pasted before or after choosing the company, which then checks it. "Changer la clé" replaces a key in the same place. A key from Shopify, YouCan or WooCommerce cannot be read yet, and the page says so.
 - **Shows:** each store and each delivery company, as "Connectée", "Non connectée" or "Problème", with the time of the last exchange. WhatsApp is shown the same way, with a link to its page.
 - **Stores:** "Ajouter une boutique" opens the cards of step 2. A store's page has its name, its address and key, the orders of the last 30 days if it can give them, the address that receives the statuses, and "Déconnecter", which keeps its orders. "Créer une nouvelle clé" asks first, because the old one stops working.
 - **Delivery companies:** the connected ones, with "Habituel" on the default one, then "Ajouter un livreur". Its page shows the state, the access details half hidden, "Remplacer mes accès", "En faire mon livreur habituel" and "Déconnecter".
+- **List of companies:** each one with its logo. Those not connected yet are under "Pas encore disponibles", without a key field: "Je l’utilise" records the request.
 - **Choix du livreur:** the usual company, then another one for some cities. If a company has a problem, the order waits.
 - **Villes à reconnaître:** one card per city, with the company's list. The most similar names come first, but the seller always chooses. Waiting orders then continue. A choice can be corrected later.
 - **Démonstration:** not a seller's screen. It is clearly labelled and off in production.

@@ -1,6 +1,6 @@
 # Architecture
 
-This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, orders from any store (a site with a signed request, a file, written by hand or a simulated shop), and the automation engine. WhatsApp is simulated until the seller connects their own number; the real connection is written from Meta's documentation and has never been tried with a real account. Deliveries work with two simulated companies, and Ozon Express is not connected yet: its documentation is missing. The daily screens (orders, order page, dashboard) are built. Statuses are sent back to the seller's own site, but Ellectroma does not read them yet. Production is not built.
+This describes the complete product. Built so far: the six services running locally, accounts, the guided setup, orders from any store (a site with a signed request, a file, written by hand or a simulated shop), and the automation engine. WhatsApp is simulated until the seller connects their own number; the real connection is written from Meta's documentation and has never been tried with a real account. Deliveries work with two simulated companies, and with Sendit and Atlas Livraison, which have never been tried with a real account. Ozon Express is not connected yet: its documentation is missing. The daily screens (orders, order page, dashboard) are built. Statuses are sent back to the seller's own site, but Ellectroma does not read them yet. Production is not built.
 
 ## Services
 
@@ -130,7 +130,7 @@ Three interfaces separate MyFlow from the outside:
 | --- | --- | --- |
 | `Store` | The seller's own site, a file, or orders written by hand | "Boutique Démo", which signs fake orders like a real site |
 | `Messenger` | WhatsApp, each seller's own number | Shows the message and lets the seller choose the reply |
-| `Courier` | None yet, Ozon Express first | "Livreur Démo A" and "Livreur Démo B", moved forward on the demo page |
+| `Courier` | Sendit and Atlas Livraison, written from their public documentation and never tried with a real account | "Livreur Démo A" and "Livreur Démo B", moved forward on the demo page |
 
 The version is chosen for each order. A test order always gets the simulated ones, so test mode can never message a real person or create a real parcel.
 
@@ -312,7 +312,10 @@ Nothing below may be coded from memory. Each line is removed once checked agains
 
 | Subject | To confirm | Known so far |
 | --- | --- | --- |
-| Ozon Express | Access, sign-in, parcel creation, cities, status names, whether it sends statuses or must be asked, how to avoid duplicate parcels | No public documentation found on 27 December 2026 |
+| Sendit | Everything with a real account: the first parcel, whether the names of the cities of collection are recognised, whether an account must be verified first, how UNREACHABLE continues | [Official documentation](https://app.sendit.ma/docs), read on 28 December 2026. No protection against a repeated request, and no search by our reference |
+| Atlas Livraison | Everything with a real account. The complete list of status names (failed delivery, return, on its way to the customer), cancelling, what it sends by itself: explained only to its clients, in "Paramètres API". The codes it answers for a refused key (401 or 403 assumed) | [Public documentation](https://atlaslivraison.com/api-docs), read on 28 December 2026. Whole dirhams only |
+| Forcelog, Cathedis, Nexship | Everything | No public documentation found on 28 December 2026. Shown as "Pas encore disponibles" |
+| Ozon Express | Access, sign-in, parcel creation, cities, status names, whether it sends statuses or must be asked, how to avoid duplicate parcels | No public documentation found on 27 and 28 December 2026 |
 | WhatsApp | Everything with a real account: approval delay and refusals of our texts, the name of a button as its `payload`, how a pause shows in the list, whether "Never" is offered for the key, price | Meta's test number can write to at most 5 registered phones |
 | Darija texts | Review of `lang/fr/darija.php` by a native speaker | Written without one. Marked "À relire" in the editor |
 | Shopify, WooCommerce, YouCan and others | Everything: access, format, signature, test shop | Not started. `stores:requests` will show which one sellers want first |

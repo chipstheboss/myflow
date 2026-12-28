@@ -126,6 +126,7 @@ jobs:
           node tracking.mjs
           node stores.mjs
           node admin.mjs
+          node site.mjs
       - name: Show the service logs
         if: failure()
         run: docker compose logs --tail 100
