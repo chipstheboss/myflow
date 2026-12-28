@@ -5,6 +5,7 @@ use App\Http\Controllers\PageController;
 use App\Http\Middleware\DemoOnly;
 use App\Http\Middleware\NotBlocked;
 use App\Http\Middleware\RefuseSellers;
+use App\Http\Middleware\ShowSite;
 use App\Livewire\Admin;
 use App\Livewire\AutomationEditor;
 use App\Livewire\Automations;
@@ -26,13 +27,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
+// The public website. Its home page is "/", below: see ShowSite.
+Route::view('/tarifs', 'site.pricing')->name('pricing');
+
 Route::middleware('guest')->group(function () {
     Route::get('/inscription', Register::class)->name('register');
     Route::get('/connexion', Login::class)->name('login');
 });
 
 Route::middleware(['auth:web', NotBlocked::class])->group(function () {
-    Route::get('/', [PageController::class, 'home'])->name('home');
+    Route::get('/', [PageController::class, 'home'])->middleware(ShowSite::class)->name('home');
+    Route::get('/resultats', [PageController::class, 'results'])->name('results');
     Route::get('/suivi', Orders::class)->name('orders');
     Route::get('/suivi/nouvelle', NewOrder::class)->name('orders.new');
     Route::get('/suivi/{order}', OrderPage::class)->whereNumber('order')->name('orders.show');
@@ -43,6 +48,7 @@ Route::middleware(['auth:web', NotBlocked::class])->group(function () {
     Route::post('/a-faire/{alert}', [PageController::class, 'alertDone'])->whereNumber('alert')->name('alerts.done');
     Route::get('/messages', [PageController::class, 'messages'])->name('messages');
     Route::get('/reglages', [PageController::class, 'settings'])->name('settings');
+    Route::get('/reglages/connexions', [PageController::class, 'connections'])->name('settings.connections');
     Route::get('/reglages/boutiques/ajouter', ConnectStore::class)->name('settings.stores');
     Route::get('/reglages/boutiques/exemple.csv', fn () => response()->download(resource_path('exemple-commandes.csv'), 'commandes-exemple.csv', ['Content-Type' => 'text/csv; charset=UTF-8']))->name('stores.example');
     Route::get('/reglages/boutiques/{store}', ConnectStore::class)->whereNumber('store')->name('settings.store');

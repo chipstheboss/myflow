@@ -1,0 +1,1 @@
+<span class="text-h3 inline-flex items-center gap-2 font-semibold"><span aria-hidden="true" class="bg-teal rounded-control flex size-8 items-center justify-center text-white"><x-icon name="route" class="size-5" /></span>{{ config('app.name') }}</span>

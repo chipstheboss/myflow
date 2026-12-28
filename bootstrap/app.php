@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\RefuseSellers;
+use App\Http\Middleware\ShowSite;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
@@ -26,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Without this, a seller would be sent to the admin's login instead of being refused.
         $middleware->prependToPriorityList(AuthenticatesRequests::class, RefuseSellers::class);
+        // And a visitor would be sent to the login instead of seeing the website.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, ShowSite::class);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('administration', 'administration/*') ? '/administration/connexion' : '/connexion');
         $middleware->redirectUsersTo(fn (Request $request) => $request->is('administration/*') ? '/administration' : '/');
     })

@@ -1,0 +1,129 @@
+@import 'tailwindcss' source(none);
+@import '@fontsource-variable/inter';
+@source '../views/site';
+@source '../views/components/site';
+@source '../views/components/icon.blade.php';
+
+/*
+ * The look of the public website: the app's colors and font (app.css), with larger sizes. Tailwind's own colors,
+ * text sizes and corners are removed here too: only these values work.
+ */
+@theme {
+    --color-*: initial;
+    --text-*: initial;
+    --radius-*: initial;
+    --shadow-*: initial;
+
+    --color-page: #fafbfb;
+    --color-white: #ffffff;
+    --color-muted: #eef3f2;
+    --color-ink: #0b1f1c;
+    --color-soft: #55645f; /* readable on the mint panels too */
+    --color-dark: #0b1514;
+    --color-dark-hover: #1f302d;
+    --color-night: #06100f;
+    --color-night-line: #20302d;
+    --color-night-soft: #a9bbb7;
+    --color-teal: #048182;
+    --color-teal-dark: #036465; /* teal text on mint, and pressed buttons */
+    --color-bright: #5fe3c0;
+    --color-mint-1: #cdefe4;
+    --color-mint-2: #e1f4ee;
+    --color-mint-3: #c9f1e4;
+    --color-aqua: #cfeae9;
+    --color-edge: #c9d4d1;
+    --color-line: #e5e7eb;
+    /* Meaning only: waiting, or a problem */
+    --color-wait: #7a4a00;
+    --color-wait-pale: #fdf0d2;
+    --color-bad: #b02a1b;
+    --color-bad-pale: #fdebe8;
+
+    --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+
+    --text-small: 0.875rem;
+    --text-small--line-height: 1.25rem;
+    --text-nav: 0.9375rem;
+    --text-nav--line-height: 1.375rem;
+    --text-body: 1rem;
+    --text-body--line-height: 1.5rem;
+    --text-button: 1.0625rem;
+    --text-button--line-height: 1.5rem;
+    --text-lead: 1.125rem;
+    --text-lead--line-height: 1.7rem;
+    --text-h3: 1.375rem;
+    --text-h3--line-height: 1.75rem;
+    --text-h3--letter-spacing: -0.02em;
+    --text-h2: clamp(1.75rem, 1.35rem + 1.7vw, 2.75rem);
+    --text-h2--line-height: 1.12;
+    --text-h2--letter-spacing: -0.03em;
+    --text-h1: clamp(2.25rem, 1.45rem + 3.4vw, 4.25rem);
+    --text-h1--line-height: 1.03;
+    --text-h1--letter-spacing: -0.045em;
+
+    --radius-control: 0.5rem;
+    --radius-card: 0.875rem;
+    --radius-bubble: 1rem;
+
+    --shadow-card: 0 1.25rem 3rem -1rem rgb(11 31 28 / 0.16);
+
+    --spacing-page: 76rem;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 5.5rem;
+    }
+    body {
+        @apply bg-page text-ink text-body font-sans antialiased;
+    }
+    h1, h2, h3 {
+        @apply font-semibold text-balance;
+    }
+    p, li {
+        @apply text-pretty;
+    }
+    button, summary {
+        @apply cursor-pointer;
+    }
+    summary::-webkit-details-marker {
+        display: none;
+    }
+    :focus-visible {
+        @apply outline-teal outline-3 outline-offset-2;
+    }
+    .on-dark :focus-visible {
+        @apply outline-bright;
+    }
+    dialog::backdrop {
+        background: rgb(6 16 15 / 0.7);
+    }
+}
+
+/* Added by site.js, so nothing is ever hidden without it. */
+.rise {
+    opacity: 0;
+    transform: translateY(1rem);
+}
+.rise.seen {
+    opacity: 1;
+    transform: none;
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+}
+.appear {
+    animation: appear 0.35s ease-out;
+}
+@keyframes appear {
+    from { opacity: 0; transform: translateY(0.5rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    *, ::before, ::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
