@@ -23,10 +23,15 @@ runs() { [[ $(running 2>/dev/null) == *"$1"* ]]; }
 as() { outside "ssh -i /root/.ssh/myflow_admin -o BatchMode=yes -o ConnectTimeout=5 $1@vps sudo -n true"; }
 no_password() { [[ $(outside "ssh -o PubkeyAuthentication=no -o BatchMode=yes deploy@vps true 2>&1" || true) == *"(publickey)"* ]]; }
 fails_back_to_b() { if github "$1"; then return 1; fi; runs "$B"; }
-sql() { vps docker exec myflow-db-1 psql -h 127.0.0.1 -U myflow -tAc "$1"; }
+sql() { docker exec -e PGPASSWORD="$db_password" rehearsal-supabase psql -h 127.0.0.1 -U postgres -d postgres -tAc "$1"; }
+# The commands of docs/deploy.md, on the server.
+database() { vps bash -c 'cd /opt/myflow; set -a; . ./site.env; set +a; export RELEASE=$(cat current); docker compose --progress quiet -f "releases/$RELEASE/compose.yaml" run --rm --no-deps -T database "$@"' bash "$@"; }
+# "$", quotes and "#" must survive on their way to the database.
+# shellcheck disable=SC2016 # not a variable
+db_password='re$hearsal"#1 x'
 
 down() {
-    docker rm -fv vps rehearsal-registry >/dev/null 2>&1 || true
+    docker rm -fv vps rehearsal-registry rehearsal-supabase >/dev/null 2>&1 || true
     docker volume rm rehearsal-keys rehearsal-inventory >/dev/null 2>&1 || true
     docker network rm rehearsal >/dev/null 2>&1 || true
 }
@@ -48,6 +53,29 @@ server() {
     play setup.yml --check >/tmp/preview.log 2>&1 || { tail -30 /tmp/preview.log; die preview; }
     must "the preview changed nothing" vps sh -c '! test -e /opt/myflow && ! id deploy 2>/dev/null && ! command -v docker'
     play setup.yml -e image_prefix=localhost:5000/myflow || die "first run"
+}
+
+# Stands in for Supabase, outside the server: same version, an owner without full powers, and the same rights on "public".
+supabase() {
+    docker run -d --name rehearsal-supabase --network rehearsal -e POSTGRES_USER=supabase_admin -e POSTGRES_DB=postgres -e POSTGRES_PASSWORD=unused --entrypoint sh postgres:17-alpine -c '
+        apk add -q openssl && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=supabase -keyout /tmp/k -out /tmp/c 2>/dev/null && chown postgres /tmp/k /tmp/c
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_key_file=/tmp/k -c ssl_cert_file=/tmp/c' >/dev/null
+    until docker exec rehearsal-supabase pg_isready -q -h 127.0.0.1 -U supabase_admin -d postgres; do sleep 1; done
+    docker exec -i rehearsal-supabase psql -q -v ON_ERROR_STOP=1 -v password="$db_password" -U supabase_admin -d postgres <<'END'
+create role anon; create role authenticated; create role service_role;
+create role postgres login createrole createdb password :'password';
+alter database postgres owner to postgres;
+grant usage on schema public to postgres, anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to postgres, anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to postgres, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
+END
+    # What you do by hand in docs/deploy.md, step 4.
+    vps sh -c "sed -i -e '/^DB_HOST=/d' -e '/^DB_USERNAME=/d' -e '/^DB_PASSWORD=/d' /opt/myflow/secrets.env; cat >> /opt/myflow/secrets.env" <<END
+DB_HOST='$(docker inspect -f '{{.NetworkSettings.Networks.rehearsal.IPAddress}}' rehearsal-supabase)'
+DB_USERNAME='postgres'
+DB_PASSWORD='$db_password'
+END
 }
 
 checks() {
@@ -89,6 +117,8 @@ END
 deploys() {
     # Trust Caddy's own certificate, as a browser trusts Let's Encrypt.
     vps sh -c 'until docker exec myflow-web-1 cat /data/caddy/pki/authorities/local/root.crt > /tmp/root.crt 2>/dev/null; do sleep 1; done; cp /tmp/root.crt /usr/local/share/ca-certificates/caddy.crt; update-ca-certificates >/dev/null 2>&1' &
+    mustnt "nothing starts before the database is filled in" github "$A"
+    supabase
     github "$A" || die "first deployment"
     must "first version runs" runs "$A"
     github "$B" || die "second deployment"
@@ -101,7 +131,8 @@ deploys() {
     must "the change before the failed one stays" [ "$(sql "select to_regclass('kept_by_d')")" = kept_by_d ]
     must "an unknown version changes nothing" fails_back_to_b "$(printf 'e%.0s' {1..40})"
     must "the data is still there" [ "$(sql "select count(*) from cache where key='rehearsal'")" = 1 ]
-
+    must "the public roles of Supabase read nothing" [ "$(sql "select count(*) from pg_class where relnamespace='public'::regnamespace and relkind='r' and (has_table_privilege('anon', oid, 'select') or has_table_privilege('authenticated', oid, 'select'))")" = 0 ]
+    must "the server has no database of its own" [ -z "$(vps docker ps -aq --filter ancestor=postgres:17-alpine)" ]
 }
 
 after() {
@@ -112,7 +143,18 @@ for port, wanted in ((22,1),(80,1),(443,1),(5432,0),(6379,0),(9000,0),(5000,0)):
 END"
     vps docker run -d --rm --name leak -p 7777:80 myflow-web >/dev/null; must "a port opened by mistake stays private" [ "$(vps docker port leak)" = "80/tcp -> 127.0.0.1:7777" ]; vps docker rm -f leak >/dev/null
     vps sh -c "stat -c '%U %a %n' /opt/myflow/*.env /opt/myflow/last-migration.log /opt/myflow/backups/*.dump"
-    vps docker exec -i myflow-db-1 pg_restore -l < <(vps sh -c 'cat $(ls -1 /opt/myflow/backups/*.dump | tail -1)') | grep -c 'TABLE DATA' | sed 's/^/ok the copy can be read, tables: /'
+    # Brings the last copy back over damaged data, as docs/deploy.md says.
+    local tables; tables=$(database pg_restore -l < <(vps sh -c 'cat "$(ls -1 /opt/myflow/backups/*.dump | tail -1)"') | grep -c ' TABLE public ')
+    sql "drop table cache cascade" >/dev/null
+    vps docker stop myflow-web-1 myflow-worker-1 myflow-scheduler-1 myflow-app-1 >/dev/null
+    database psql -q -v ON_ERROR_STOP=1 -c 'drop schema public cascade' </dev/null
+    database sh -c 'pg_restore -d "$PGDATABASE" --no-owner --no-acl --single-transaction --exit-on-error' < <(vps sh -c 'cat "$(ls -1 /opt/myflow/backups/*.dump | tail -1)"')
+    vps docker start myflow-app-1 myflow-worker-1 myflow-scheduler-1 myflow-web-1 >/dev/null
+    must "the last copy brings the data back" [ "$(sql "select count(*) from cache where key='rehearsal'")" = 1 ]
+    must "and every table of the copy ($tables)" [ "$(sql "select count(*) from pg_tables where schemaname='public'")" = "$tables" ]
+    mustnt "still closed to the public roles" [ "$(sql "select has_schema_privilege('anon', 'public', 'usage')")" = t ]
+    for _ in $(seq 30); do if runs "$B"; then break; fi; sleep 2; done
+    must "the site works on the restored copy" runs "$B"
     mustnt "no secret in the deployment log" vps sh -c 'cut -d= -f2- /opt/myflow/secrets.env > /tmp/s; grep -rqFf /tmp/s /opt/myflow/logs'
 
     docker restart -t 60 vps >/dev/null

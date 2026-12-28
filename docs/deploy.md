@@ -1,6 +1,6 @@
 # Production
 
-One Ubuntu server (22.04 or later, x86_64, 2 GB of memory) and one domain. Ansible prepares the server once. Then every push to `main` that passes all the checks is deployed by GitHub.
+One Ubuntu server (22.04 or later, x86_64, 2 GB of memory), one domain and one Supabase project, which holds the database. Choose a server near the project's region: every page asks the database several times. Ansible prepares the server once. Then every push to `main` that passes all the checks is deployed by GitHub.
 
 Commands are for PowerShell, in the project folder. Replace `IP` and `root` (some providers give `ubuntu`).
 
@@ -42,7 +42,17 @@ Add `-K` if the first user needs a password for `sudo`.
 
 **You cannot lock yourself out:** SSH is closed to passwords and root only after your key has really connected as `deploy`. Before that change, the server starts a 10-minute timer that gives back the previous settings. Only a second successful connection stops it.
 
-## 4. GitHub
+## 4. The database
+
+Use a Supabase project **only for production**, never the one of this PC: both would handle the same orders, and starting the code of this PC would change the live tables. In that project: Connect, Session pooler. Then, on the server:
+
+```bash
+nano /opt/myflow/secrets.env
+```
+
+Fill `DB_HOST`, `DB_USERNAME` and `DB_PASSWORD` between their single quotes, and check `DB_PORT` (5432) and `DB_DATABASE`. The password itself must not contain a single quote. Leave `APP_KEY` as it is. Until this is done, a deployment stops before changing anything.
+
+## 5. GitHub
 
 In the repository: Settings, Secrets and variables, Actions.
 
@@ -59,7 +69,7 @@ That key can only run `/opt/myflow/bin/deploy` with a commit. It cannot open a s
 ## What a deployment does
 
 1. Downloads the two images of the commit, exactly those that were tested.
-2. Copies the database to `/opt/myflow/backups` (the last 7 are kept).
+2. Copies the database from Supabase to `/opt/myflow/backups` on the server (the last 7 are kept). If Supabase does not answer, it stops there.
 3. Runs the migrations, while the old version still serves the site.
 4. Starts the new version. The site is away for a few seconds.
 5. Waits until `https://domain/health` gives this commit, with the database and the queue working, and until `worker` and `scheduler` stay up.
@@ -80,9 +90,12 @@ Bringing back a copy **loses everything received since that copy**: orders, answ
 
 ```bash
 ls /opt/myflow/backups
+cd /opt/myflow; set -a; . ./site.env; set +a; export RELEASE=$(cat current)
+database() { docker compose -f releases/$RELEASE/compose.yaml run --rm --no-deps -T database "$@"; }
+
 docker stop myflow-web-1 myflow-worker-1 myflow-scheduler-1 myflow-app-1
-docker exec myflow-db-1 psql -U myflow -v ON_ERROR_STOP=1 -c 'drop schema public cascade' -c 'create schema public'
-docker exec -i myflow-db-1 pg_restore -U myflow -d myflow --single-transaction --exit-on-error < /opt/myflow/backups/NAME.dump
+database psql -v ON_ERROR_STOP=1 -c 'drop schema public cascade' </dev/null
+database sh -c 'pg_restore -d "$PGDATABASE" --no-owner --no-acl --single-transaction --exit-on-error' < backups/NAME.dump
 docker start myflow-app-1 myflow-worker-1 myflow-scheduler-1 myflow-web-1
 ```
 
@@ -92,17 +105,18 @@ docker start myflow-app-1 myflow-worker-1 myflow-scheduler-1 myflow-web-1
 ssh -i ~/.ssh/myflow_admin deploy@IP
 /opt/myflow/bin/deploy $(cat /opt/myflow/previous)    # return to the previous version by hand
 ls -t /opt/myflow/logs | head                         # one file per deployment
+cat /opt/myflow/last-copy.log                         # why the database could not be copied
 cat /opt/myflow/last-migration.log                    # why a migration failed. Can contain customer details
 docker logs --tail 100 myflow-app-1
 ```
 
-- **`/opt/myflow/secrets.env`** is made on the server. Copy `APP_KEY` to your password manager: without it, the saved access details of the stores and delivery companies cannot be read, even from a backup.
-- **Updates:** Ubuntu installs its security updates every day, and restarts at 04:30 UTC only when needed. Docker, PostgreSQL and Redis are not updated by themselves.
-- **Not done yet:** copies of the database outside the server. The ones above disappear with it.
+- **`/opt/myflow/secrets.env`** is made on the server, and you add the database. Copy `APP_KEY` to your password manager: without it, the saved access details of the stores and delivery companies cannot be read, even from a backup.
+- **Updates:** Ubuntu installs its security updates every day, and restarts at 04:30 UTC only when needed. Docker and Redis are not updated by themselves. When Supabase moves to a new major version of PostgreSQL, change the `database` image of `compose.prod.yaml` too.
+- **Not done yet:** a daily copy of the database: the ones above are made only by a deployment. The connection to Supabase is encrypted, but its certificate is not checked (`DB_SSLMODE: require`).
 
 ## Rehearse on this PC
 
-`infra/rehearsal/run.sh` does all of this on a throwaway Ubuntu, with fake keys. In Git Bash, after `docker compose build`:
+`infra/rehearsal/run.sh` does all of this on a throwaway Ubuntu, with fake keys and a PostgreSQL that stands in for Supabase. In Git Bash, after `docker compose build`:
 
 ```bash
 for step in server checks images deploys after interrupted rescue down; do bash infra/rehearsal/run.sh $step || break; done

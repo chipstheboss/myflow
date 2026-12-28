@@ -10,7 +10,7 @@ x-app: &app
   <<: *base
   image: ${IMAGE_PREFIX:?}-app:${RELEASE:?}
   cap_drop: [ALL]
-  # Made once on the server, and never copied anywhere else.
+  # On the server only: APP_KEY, and how to reach the Supabase database (DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD).
   env_file: /opt/myflow/secrets.env
   environment: &env
     APP_NAME: MyFlow
@@ -23,9 +23,8 @@ x-app: &app
     LOG_CHANNEL: stderr
     LOG_LEVEL: info
     DB_CONNECTION: pgsql
-    DB_HOST: db
-    DB_DATABASE: myflow
-    DB_USERNAME: myflow
+    # The database is across the internet: never without encryption.
+    DB_SSLMODE: require
     SESSION_DRIVER: database
     SESSION_SECURE_COOKIE: "true"
     CACHE_STORE: database
@@ -55,7 +54,6 @@ services:
     <<: *app
     networks: [front, back]
     depends_on: &data
-      db: { condition: service_healthy }
       redis: { condition: service_healthy }
     healthcheck:
       test: ["CMD-SHELL", "nc -z 127.0.0.1 9000"]
@@ -68,31 +66,34 @@ services:
     command: php artisan queue:work --queue=default,stores --max-time=3600
     # The current step has time to finish.
     stop_grace_period: 90s
-    # "front" lets it call the delivery companies.
+    # "front" lets it reach the database and the delivery companies.
     networks: [front, back]
     depends_on: *data
 
   scheduler:
     <<: *app
     command: php artisan schedule:work
-    networks: [back]
+    networks: [front, back]
     depends_on: *data
 
-  db:
-    <<: *base
-    image: postgres:18-alpine
+  # Never started with the site: "run" uses it to copy the database, or to bring a copy back. See docs/deploy.md.
+  # The same major version as Supabase: an older one refuses to copy, a newer one makes copies it may not read.
+  database:
+    image: postgres:17-alpine
+    profiles: [tools]
+    user: postgres
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    env_file: /opt/myflow/secrets.env
     environment:
-      POSTGRES_DB: myflow
-      POSTGRES_USER: myflow
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
-    volumes: ["db:/var/lib/postgresql"]
-    networks: [back]
-    healthcheck:
-      # Over the network: the server also answers locally while it is still preparing the database.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "myflow", "-d", "myflow"]
-      interval: 3s
-      timeout: 3s
-      retries: 40
+      PGSSLMODE: require
+      PGCONNECT_TIMEOUT: 15
+    entrypoint:
+      - sh
+      - -c
+      - PGHOST="$$DB_HOST" PGPORT="$$DB_PORT" PGDATABASE="$$DB_DATABASE" PGUSER="$$DB_USERNAME" PGPASSWORD="$$DB_PASSWORD" exec "$$@"
+      - sh
+    networks: [front]
 
   redis:
     <<: *base
@@ -113,7 +114,6 @@ networks:
     internal: true
 
 volumes:
-  db:
   redis:
   caddy_data:
   caddy_config:

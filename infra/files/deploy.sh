@@ -33,9 +33,11 @@ flock -w 900 9 || fail "another deployment is still running"
 set -a
 # shellcheck source=/dev/null
 . "$BASE/site.env"
-# shellcheck source=/dev/null
-. "$BASE/secrets.env"
 set +a
+# Only Docker reads the secrets: here, a "$" in a password would be changed.
+for name in APP_KEY DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD; do
+    grep -qE "^$name=['\"]?[^'\"[:space:]]" "$BASE/secrets.env" || fail "$name is missing in $BASE/secrets.env, see docs/deploy.md. Nothing has changed"
+done
 
 compose() {
     local version=$1
@@ -96,15 +98,14 @@ have_images "$release" || pull
 mkdir -p "$BASE/releases/$release"
 docker run --rm --entrypoint cat "$IMAGE_PREFIX-app:$release" /srv/compose.prod.yaml > "$BASE/releases/$release/compose.yaml"
 
-compose "$release" up -d --wait --wait-timeout 180 --quiet-pull --no-recreate db redis || fail "the database or the queue does not start. The site was not changed"
+compose "$release" up -d --wait --wait-timeout 180 --quiet-pull --no-recreate redis || fail "the queue does not start. The site was not changed"
 
-if [ -n "$current" ]; then
-    say "copying the database before changing it"
-    compose "$release" exec -T db pg_dump -h 127.0.0.1 -U myflow -Fc myflow </dev/null > "$BASE/backups/.partial" \
-        || fail "cannot copy the database. Nothing has changed"
-    mv "$BASE/backups/.partial" "$BASE/backups/$(date -u +%Y%m%d-%H%M%S)-before-${release:0:12}.dump"
-    find "$BASE/backups" -name '*.dump' | sort -r | tail -n +8 | xargs -r rm --
-fi
+# Even the first time: the database is not on this server, so a new server can find a full one.
+say "copying the database before changing it"
+compose "$release" run --rm --no-deps -T database pg_dump -n public -Fc </dev/null 2>"$BASE/last-copy.log" > "$BASE/backups/.partial" \
+    || fail "cannot reach or copy the database, see $BASE/last-copy.log on the server. Nothing has changed"
+mv "$BASE/backups/.partial" "$BASE/backups/$(date -u +%Y%m%d-%H%M%S)-before-${release:0:12}.dump"
+find "$BASE/backups" -name '*.dump' | sort -r | tail -n +8 | xargs -r rm --
 
 say "changing the database"
 # An error can quote a customer's details. It stays here, and GitHub only sees the names of the changes.
