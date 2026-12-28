@@ -159,6 +159,13 @@ class TestModeTest extends TestCase
         Livewire::test(Automations::class)->assertSee('2 commandes traitées');
     }
 
+    public function test_the_page_opens_while_the_parcel_is_still_being_created(): void
+    {
+        $page = $this->testing(Templates::definition('confirm_ship'))->call('reply', 'yes');
+        $this->trial()->parcel->update(['status' => 'creating', 'delivery_status' => null, 'tracking_number' => null]);
+        $page->call('$refresh')->assertOk()->assertSee(__('test.safe'));
+    }
+
     /** @return array<string, string> every row that existed before the first test, exactly as stored */
     private function snapshot(): array
     {

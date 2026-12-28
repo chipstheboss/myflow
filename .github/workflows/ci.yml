@@ -16,9 +16,10 @@ concurrency:
 env:
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  SEMGREP_IMAGE: semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
   SHELLCHECK_IMAGE: koalaman/shellcheck@sha256:c9a9cafadb136460fb5a362f6d111427486be1762adb3493d80a56a53c1cc00f
 
-# test, secrets, infra and build start together. scan and browser follow build. publish waits for everything, deploy for publish.
+# test, secrets, sast, infra and build start together. quality follows test. scan and browser follow build. publish waits for everything, deploy for publish.
 jobs:
   test:
     name: Code style and tests
@@ -32,8 +33,55 @@ jobs:
         run: docker compose -f compose.test.yaml build test
       - name: Code style
         run: docker run --rm myflow-test vendor/bin/pint --test
-      - name: Tests with PostgreSQL and Redis
-        run: docker compose -f compose.test.yaml run --rm test
+      - name: Tests with PostgreSQL and Redis, and the lines they run
+        run: |
+          mkdir coverage
+          docker compose -f compose.test.yaml run --rm -v "$PWD/coverage:/coverage" test \
+            php -d pcov.enabled=1 -d memory_limit=1G vendor/bin/phpunit \
+            --coverage-clover /coverage/clover.xml --coverage-html /coverage/html --coverage-text=/coverage/summary.txt --only-summary-for-coverage-text
+          { echo '```'; cat coverage/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage
+          retention-days: 14
+
+  sast:
+    name: Code security analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Semgrep, fails on any finding
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src "$SEMGREP_IMAGE" semgrep scan --metrics=off --error \
+            --config p/php --config p/javascript --config p/dockerfile --config p/github-actions \
+            app config routes resources docker infra Dockerfile .github
+
+  # Skipped until the secret SONAR_TOKEN exists.
+  quality:
+    name: Code quality
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Sonar dates each line
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage
+          path: coverage
+      - name: Use the paths of this machine in the report
+        run: sed -i "s#/srv/#$PWD/#g" coverage/clover.xml
+      - name: SonarCloud, fails if the quality gate refuses
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
 
   secrets:
     name: Secret scan
@@ -155,7 +203,7 @@ jobs:
   publish:
     name: Publish the images
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, secrets, scan, browser, infra]
+    needs: [test, secrets, sast, quality, scan, browser, infra]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

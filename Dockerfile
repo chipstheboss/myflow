@@ -24,10 +24,14 @@ RUN npm run build
 
 # Tests and code style. Never published.
 FROM vendor AS test
+# Measures which lines the tests run. Off unless asked, because it slows them down.
+RUN install-php-extensions pcov && echo 'pcov.enabled=0' > /usr/local/etc/php/conf.d/zz-pcov.ini
 RUN composer install --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
 COPY . .
 COPY --from=assets /srv/public/build ./public/build
 RUN composer dump-autoload --optimize
+# Only runs the tests: never published, never deployed.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD ["php", "artisan", "test"]
 
 FROM vendor AS code
@@ -49,6 +53,9 @@ COPY --from=caddy /caddy /usr/bin/caddy
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY public /srv/public
 COPY --from=assets /srv/public/build /srv/public/build
+# Its certificates and settings are the only things it writes.
+RUN mkdir -p /data/caddy /config/caddy && chown -R 1000:1000 /data /config
+USER 1000:1000
 
 # One image for app, worker and scheduler. Last, so it is the default.
 FROM base AS app

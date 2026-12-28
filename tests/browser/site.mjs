@@ -15,6 +15,8 @@ try {
         await page.goto('/');
         await page.evaluate(() => document.querySelectorAll('img[loading=lazy]').forEach((image) => { image.loading = 'eager'; }));
         await page.waitForLoadState('networkidle');
+        // Loaded or failed, but no longer on its way: only a missing picture is an error.
+        await page.waitForFunction(() => [...document.images].every((i) => i.complete));
         assert.deepEqual(await page.evaluate(() => [...document.images].filter((i) => i.checkVisibility() && !i.naturalWidth).map((i) => i.src)), [], 'every picture is there');
         await check(page, 'accueil', width, 'site');
 

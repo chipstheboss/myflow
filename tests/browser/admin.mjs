@@ -16,7 +16,8 @@ const php = async (code) => (await promisify(execFile)('docker', ['compose', 'ex
 
 /** A shop with a long name, one message that did not leave, 24 other errors and a few orders. Answers the number of the failed one. */
 const fill = (email, width) => php(`
-    config(['queue.default' => 'sync']);
+    // Also at night, when a message would wait for the morning instead of failing.
+    config(['queue.default' => 'sync', 'myflow.quiet_hours' => [24, 0]]);
     $seller = App\\Models\\Seller::where('email', '${email}')->sole();
     $seller->forceFill(['shop_name' => 'Boutique Essai des Artisans de Casablanca ${width}', 'shop_city' => 'Casablanca'])->save();
     app()->instance(App\\Messaging\\SimulatedMessenger::class, new class extends App\\Messaging\\SimulatedMessenger {

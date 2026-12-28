@@ -30,7 +30,8 @@
                 <div class="min-w-0">
                     <p class="font-semibold">{{ $order->number }} <x-test-mark /></p>
                     <p class="text-soft text-small wrap-anywhere">{{ $order->customer_name ?: __('test.no_name') }}, {{ $order->city ?: __('test.no_city') }}, {{ $order->price() }}</p>
-                    @if ($order->parcel)
+                    {{-- While the parcel is being created, it has no status yet --}}
+                    @if ($order->parcel?->delivery_status)
                         <p class="text-soft text-small">{{ __('test.tracking', ['status' => Str::lcfirst(__('couriers.status.'.$order->parcel->delivery_status->value)), 'number' => $order->tracking_number]) }}</p>
                     @endif
                 </div>
