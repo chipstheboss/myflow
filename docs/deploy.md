@@ -70,7 +70,7 @@ Then GitHub, Actions, CI, **Run workflow** on `main`. The addresses and password
 1. Applies the settings, the network rules, the database and the queue.
 2. Copies the database, then runs the migrations, while the old version still serves the site. If one fails, it stops there.
 3. Starts the new copies beside the old ones. A new copy receives visitors only once it answers `/health` correctly, with the database and the queue. So the site never stops.
-4. Reads `/health` from outside, and checks that this version answers.
+4. Reads `/health` from outside, and checks that this version answers. The sign-in page, `/connexion`, must open too.
 5. If something is wrong, returns to the version before, and GitHub shows the deployment as failed.
 
 ## Return to the version before

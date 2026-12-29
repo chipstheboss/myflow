@@ -19,14 +19,15 @@ settled() { for part in "${parts[@]}"; do k rollout status "deployment/$part" --
 host=$(k get configmap site -o jsonpath='{.data.host}') || fail "the environment $env is not ready: see docs/deploy.md"
 url=${CHECK_URL:-https://$host}
 
-# From outside, and it must be this version that answers.
+# From outside, and it must be this version that answers. /health draws no page, so the sign-in page is asked too.
 answers() {
     # shellcheck disable=SC2086 # several options
     for _ in $(seq 40); do
-        if [[ $(curl -fsS --max-time 5 ${CURL_OPTIONS:-} "$url/health" 2>/dev/null) == *"\"release\":\"$1\""* ]]; then return 0; fi
+        if [[ $(curl -fsS --max-time 5 ${CURL_OPTIONS:-} "$url/health" 2>/dev/null) == *"\"release\":\"$1\""* ]] \
+            && [[ $(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' ${CURL_OPTIONS:-} "$url/connexion" 2>/dev/null) == 200 ]]; then return 0; fi
         sleep 3
     done
-    say "$url/health does not answer with $1"
+    say "$url/health does not answer with $1, or $url/connexion does not answer 200"
     return 1
 }
 
